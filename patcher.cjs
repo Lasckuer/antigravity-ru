@@ -338,7 +338,9 @@ function patchExtractedFiles(tempDir, bundleCode, bundleSha256) {
         ${ctxMapCode}
         const activeLang = (typeof window !== 'undefined' && typeof window.__antigravity_get_lang === 'function')
             ? window.__antigravity_get_lang()
-            : ((typeof localStorage !== 'undefined' && localStorage.getItem('antigravity_ru_lang')) || 'ru');
+            : ((typeof window !== 'undefined' && window.__antigravity_ru_storage && window.__antigravity_ru_storage.getItemSync('antigravity_ru_lang'))
+                || (typeof localStorage !== 'undefined' && localStorage.getItem('antigravity_ru_lang'))
+                || 'ru');
         const mapItems = (arr) => Array.isArray(arr) ? arr.map(i => {
             const c = Object.assign({}, i);
             if (c.label && typeof c.label === 'string') {
@@ -373,6 +375,27 @@ ${BEGIN_INJECT_MARKER}
 if (!window.__antigravity_ru_initialized) {
     window.__antigravity_ru_initialized = true;
     try {
+        // Strictly allowlisted persistent storage bridge (Electron app_storage.json — survives random localhost ports)
+        const __AG_RU_STORAGE_KEYS = ['antigravity_ru_lang', 'antigravity_ru_settings_v1'];
+        window.__antigravity_ru_storage = {
+            getItemSync: (key) => {
+                if (!__AG_RU_STORAGE_KEYS.includes(key)) return null;
+                try {
+                    const all = electron_1.ipcRenderer.sendSync('storage:get-items-sync');
+                    return (all && Object.prototype.hasOwnProperty.call(all, key) && all[key] != null) ? String(all[key]) : null;
+                } catch { return null; }
+            },
+            setItem: (key, val) => {
+                if (!__AG_RU_STORAGE_KEYS.includes(key)) return false;
+                try {
+                    const changes = {};
+                    changes[key] = String(val);
+                    const p = electron_1.ipcRenderer.invoke('storage:update-items', changes);
+                    if (p && typeof p.catch === 'function') p.catch(() => {});
+                    return true;
+                } catch { return false; }
+            }
+        };
 ${bundleCode}
     } catch (e) {
         console.error('[antigravity-ru] Localization error:', e);

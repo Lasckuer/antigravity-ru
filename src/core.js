@@ -5,10 +5,10 @@ let currentUiLang = 'ru';
 
 function readStoredLanguage() {
     try {
-        if (typeof localStorage !== 'undefined') {
-            const stored = localStorage.getItem(AGY_LANG_STORAGE_KEY);
-            if (stored === 'en' || stored === 'ru') return stored;
-        }
+        const stored = typeof readPersistentKey === 'function'
+            ? readPersistentKey(AGY_LANG_STORAGE_KEY)
+            : (typeof localStorage !== 'undefined' ? localStorage.getItem(AGY_LANG_STORAGE_KEY) : null);
+        if (stored === 'en' || stored === 'ru') return stored;
     } catch {}
     return 'ru';
 }
@@ -22,11 +22,15 @@ function getSavedLanguage() {
 function setSavedLanguage(lang) {
     const next = lang === 'en' ? 'en' : 'ru';
     currentUiLang = next;
-    try {
-        if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(AGY_LANG_STORAGE_KEY, next);
-        }
-    } catch {}
+    if (typeof writePersistentKey === 'function') {
+        writePersistentKey(AGY_LANG_STORAGE_KEY, next);
+    } else {
+        try {
+            if (typeof localStorage !== 'undefined') {
+                localStorage.setItem(AGY_LANG_STORAGE_KEY, next);
+            }
+        } catch {}
+    }
     return next;
 }
 

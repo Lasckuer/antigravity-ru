@@ -28,9 +28,12 @@ console.log('[test] Building dist/ru-localization.js...');
 build();
 const bundleCode = fs.readFileSync(OUT_FILE, 'utf8');
 
-function createSandboxWindow(initialLang) {
+function createSandboxWindow(initialLang, sharedNativeMap, sharedCookieJar) {
     const store = new Map();
     if (initialLang) store.set('antigravity_ru_lang', initialLang);
+
+    const nativeMap = sharedNativeMap || new Map();
+    const cookieJar = sharedCookieJar || new Map();
 
     const elementsById = new Map();
     const makeEl = (tag) => ({
@@ -76,12 +79,24 @@ function createSandboxWindow(initialLang) {
             head,
             body,
             documentElement: head,
+            get cookie() {
+                return Array.from(cookieJar.entries()).map(([k, v]) => `${k}=${v}`).join('; ');
+            },
+            set cookie(raw) {
+                const pair = String(raw || '').split(';')[0];
+                const eq = pair.indexOf('=');
+                if (eq > 0) cookieJar.set(pair.slice(0, eq).trim(), pair.slice(eq + 1).trim());
+            },
             createElement: makeEl,
             getElementById: (id) => elementsById.get(id) || null,
             querySelectorAll: () => [],
             createTreeWalker: () => ({ nextNode: () => null }),
             addEventListener() {},
             removeEventListener() {}
+        },
+        __antigravity_ru_storage: {
+            getItemSync: (k) => (nativeMap.has(k) ? nativeMap.get(k) : null),
+            setItem: (k, v) => { nativeMap.set(k, String(v)); return true; }
         },
         MutationObserver: class {
             observe() {}
@@ -301,6 +316,41 @@ test('bundle contains zero network/MCP/HTTP/eval backdoors or personal paths', (
     assert.strictEqual(bundleCode.includes('new Function('), false);
     assert.strictEqual(bundleCode.includes('C:\\\\Antigravity projects'), false);
     assert.strictEqual(bundleCode.includes('passwall'), false);
+});
+
+test('settings & language persist across IDE restarts with new random localhost port (wiped localStorage)', () => {
+    const nativeMap = new Map();
+    const cookieJar = new Map();
+
+    // Session 1 (e.g. http://127.0.0.1:51111)
+    const s1 = createSandboxWindow(null, nativeMap, cookieJar);
+    s1.__antigravity_ru_settings.update({ devRussian: true, chatWidth: 'wide', hideUpgradeBanner: true, secretGuard: false });
+    s1.__antigravity_set_lang('en');
+
+    // Session 2 (new random port -> fresh empty localStorage, same native app_storage.json)
+    const s2 = createSandboxWindow(null, nativeMap, new Map());
+    assert.strictEqual(s2.__antigravity_get_lang(), 'en');
+    assert.deepStrictEqual(
+        JSON.parse(JSON.stringify(s2.__antigravity_ru_settings.get())),
+        { devRussian: true, secretGuard: false, chatWidth: 'wide', hideUpgradeBanner: true }
+    );
+
+    // Session 3 (native storage unavailable -> falls back to host-scoped cookie across ports)
+    const s3 = createSandboxWindow(null, new Map(), cookieJar);
+    assert.strictEqual(s3.__antigravity_get_lang(), 'en');
+    assert.deepStrictEqual(
+        JSON.parse(JSON.stringify(s3.__antigravity_ru_settings.get())),
+        { devRussian: true, secretGuard: false, chatWidth: 'wide', hideUpgradeBanner: true }
+    );
+});
+
+test('verified installers exist, enforce SHA256SUMS.txt, and never pull mutable main branch', () => {
+    for (const file of ['install.ps1', 'install.sh']) {
+        const content = fs.readFileSync(path.join(__dirname, file), 'utf8');
+        assert.ok(content.includes('SHA256SUMS.txt'), `${file} must verify SHA256SUMS.txt`);
+        assert.ok(content.includes('npm ci --omit=dev --ignore-scripts'), `${file} must use pinned npm ci --ignore-scripts`);
+        assert.strictEqual(content.includes('raw.githubusercontent.com'), false, `${file} must not pull raw main`);
+    }
 });
 
 test('all CLI scripts have valid JS syntax', () => {

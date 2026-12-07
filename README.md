@@ -49,7 +49,23 @@
 - **Node.js 18+**
 - Установленный **Google AntiGravity**
 
-### Установка и применение
+### ⚡ Установка в 1 команду (с проверкой `SHA256SUMS.txt`)
+
+Установщик скачивает последний **GitHub Release** (никогда не тянет сырую ветку `main`), проверяет контрольные суммы `SHA256SUMS.txt` **до** запуска любого скрипта, ставит `@electron/asar` через `npm ci --omit=dev --ignore-scripts` и на Windows создаёт ярлык на `launch.vbs`.
+
+**Windows (PowerShell):**
+```powershell
+irm https://github.com/Lasckuer/antigravity-ru/releases/latest/download/install.ps1 | iex
+```
+
+**macOS / Linux:**
+```bash
+curl -fsSL https://github.com/Lasckuer/antigravity-ru/releases/latest/download/install.sh | bash
+```
+
+*(Можно указать конкретную версию: `install.ps1 -Tag v1.2.0` или `install.sh --tag v1.2.0`.)*
+
+### Ручная установка из репозитория
 
 ```bash
 git clone https://github.com/Lasckuer/antigravity-ru.git
@@ -130,6 +146,8 @@ antigravity-ru/
 ├── patcher.cjs           # Безопасный патчер и откат app.asar
 ├── launch.cjs            # Умный лаунчер IDE с автопроверкой патча
 ├── launch.vbs            # Тихий запуск launch.cjs на Windows (без окна консоли)
+├── install.ps1           # Установщик для Windows с проверкой SHA256SUMS.txt
+├── install.sh            # Установщик для macOS/Linux с проверкой SHA256SUMS.txt
 ├── test.cjs              # Автотесты
 └── CHANGELOG.md          # История релизов (SemVer)
 ```

@@ -1,4 +1,8 @@
 // Local settings store & Dev-Russian terminology preset (100% local, zero network)
+// 3-tier persistence:
+//   1. Electron native app_storage.json (via allowlisted window.__antigravity_ru_storage in preload.js)
+//   2. Host-scoped document.cookie (survives AntiGravity's random localhost:<port> changes)
+//   3. localStorage (same-origin cache & cross-window sync)
 
 const AGY_SETTINGS_STORAGE_KEY = 'antigravity_ru_settings_v1';
 
@@ -8,6 +12,72 @@ const AGY_DEFAULT_SETTINGS = Object.freeze({
     chatWidth: 'default', // 'default' | 'wide' | 'full'
     hideUpgradeBanner: false
 });
+
+function readCookieValue(name) {
+    try {
+        if (typeof document === 'undefined' || typeof document.cookie !== 'string' || !document.cookie) return null;
+        const prefix = name + '=';
+        const parts = document.cookie.split(';');
+        for (let i = 0; i < parts.length; i++) {
+            const p = parts[i].trim();
+            if (p.startsWith(prefix)) {
+                return decodeURIComponent(p.slice(prefix.length));
+            }
+        }
+    } catch {}
+    return null;
+}
+
+function writeCookieValue(name, value) {
+    try {
+        if (typeof document !== 'undefined') {
+            document.cookie = `${name}=${encodeURIComponent(String(value))}; path=/; max-age=31536000; SameSite=Lax`;
+            return true;
+        }
+    } catch {}
+    return false;
+}
+
+function readPersistentKey(key) {
+    // Tier 1: Native Electron app_storage.json (allowlisted)
+    try {
+        if (typeof window !== 'undefined' && window.__antigravity_ru_storage && typeof window.__antigravity_ru_storage.getItemSync === 'function') {
+            const v = window.__antigravity_ru_storage.getItemSync(key);
+            if (v !== null && v !== undefined && v !== '') return String(v);
+        }
+    } catch {}
+
+    // Tier 2: Host-scoped cookie (port-independent across localhost:<random-port>)
+    const fromCookie = readCookieValue(key);
+    if (fromCookie !== null && fromCookie !== '') return fromCookie;
+
+    // Tier 3: localStorage fallback
+    try {
+        if (typeof localStorage !== 'undefined') {
+            const v = localStorage.getItem(key);
+            if (v !== null && v !== '') return v;
+        }
+    } catch {}
+
+    return null;
+}
+
+function writePersistentKey(key, value) {
+    const strVal = String(value);
+    try {
+        if (typeof window !== 'undefined' && window.__antigravity_ru_storage && typeof window.__antigravity_ru_storage.setItem === 'function') {
+            window.__antigravity_ru_storage.setItem(key, strVal);
+        }
+    } catch {}
+
+    writeCookieValue(key, strVal);
+
+    try {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(key, strVal);
+        }
+    } catch {}
+}
 
 // Technical Git/IDE/AI terms kept in English when "Dev-русский" preset is enabled
 const DEV_RUSSIAN_KEEP_EN = new Set([
@@ -40,12 +110,10 @@ let currentAgySettings = sanitizeAgySettings(AGY_DEFAULT_SETTINGS);
 
 function loadAgySettings() {
     try {
-        if (typeof localStorage !== 'undefined') {
-            const raw = localStorage.getItem(AGY_SETTINGS_STORAGE_KEY);
-            if (raw) {
-                currentAgySettings = sanitizeAgySettings(JSON.parse(raw));
-                return currentAgySettings;
-            }
+        const raw = readPersistentKey(AGY_SETTINGS_STORAGE_KEY);
+        if (raw) {
+            currentAgySettings = sanitizeAgySettings(JSON.parse(raw));
+            return currentAgySettings;
         }
     } catch {}
     currentAgySettings = sanitizeAgySettings(AGY_DEFAULT_SETTINGS);
@@ -63,11 +131,7 @@ function updateAgySettings(patch, persist = true) {
     currentAgySettings = sanitizeAgySettings(Object.assign({}, prev, patch || {}));
 
     if (persist) {
-        try {
-            if (typeof localStorage !== 'undefined') {
-                localStorage.setItem(AGY_SETTINGS_STORAGE_KEY, JSON.stringify(currentAgySettings));
-            }
-        } catch {}
+        writePersistentKey(AGY_SETTINGS_STORAGE_KEY, JSON.stringify(currentAgySettings));
     }
 
     if (prev.devRussian !== currentAgySettings.devRussian) {

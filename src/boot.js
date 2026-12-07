@@ -6,6 +6,8 @@
 
     const start = () => {
         if (!document.body) return false;
+        if (typeof loadAgySettings === 'function') loadAgySettings();
+        if (typeof readStoredLanguage === 'function') currentUiLang = readStoredLanguage();
         if (typeof applyZenUiStyles === 'function') applyZenUiStyles();
         if (typeof mountLangSwitcherUi === 'function') mountLangSwitcherUi();
         if (typeof mountSecretGuard === 'function') mountSecretGuard();

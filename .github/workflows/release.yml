@@ -23,8 +23,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Validate, build & test
-        run: npm test
+      - name: Validate shell installer, lint, build & test
+        run: |
+          bash -n install.sh
+          npm test
 
       - name: Verify tag matches package.json version
         env:
@@ -39,7 +41,7 @@ jobs:
       - name: Generate SHA256SUMS
         run: |
           cp dist/ru-localization.js ru-localization.js
-          sha256sum ru-localization.js patcher.cjs build.cjs launch.cjs > SHA256SUMS.txt
+          sha256sum ru-localization.js patcher.cjs build.cjs launch.cjs install.ps1 install.sh > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Extract release notes from CHANGELOG.md
@@ -61,6 +63,16 @@ jobs:
               section,
               "",
               "---",
+              "### ⚡ Быстрая установка (с проверкой `SHA256SUMS.txt`)",
+              "**Windows (PowerShell):**",
+              "```powershell",
+              "irm https://github.com/Lasckuer/antigravity-ru/releases/download/" + tag + "/install.ps1 | iex",
+              "```",
+              "**macOS / Linux:**",
+              "```bash",
+              "curl -fsSL https://github.com/Lasckuer/antigravity-ru/releases/download/" + tag + "/install.sh | bash",
+              "```",
+              "",
               "Полная история изменений: [CHANGELOG.md](https://github.com/Lasckuer/antigravity-ru/blob/main/CHANGELOG.md)"
             ].join("\n");
             fs.writeFileSync("release_notes.md", notes + "\n", "utf8");
@@ -72,9 +84,9 @@ jobs:
           TAG_NAME: ${{ github.ref_name }}
         run: |
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release upload "$TAG_NAME" ru-localization.js SHA256SUMS.txt --clobber
+            gh release upload "$TAG_NAME" ru-localization.js install.ps1 install.sh SHA256SUMS.txt --clobber
           else
-            gh release create "$TAG_NAME" ru-localization.js SHA256SUMS.txt \
+            gh release create "$TAG_NAME" ru-localization.js install.ps1 install.sh SHA256SUMS.txt \
               --title "AntiGravity RU $TAG_NAME" \
               --notes-file release_notes.md
           fi

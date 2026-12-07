@@ -15,7 +15,7 @@
 
 <img src="./assets/preview-ui-panel.png" width="100%" alt="Интерфейс Google AntiGravity на русском языке с режимом Dev-русский и 3-вкладочной панелью настроек AntiGravity RU" />
 
-<sub><i>Интерфейс AntiGravity на русском, включённый пресет <b>Dev-русский</b> (<code>Commit / Push / Branch / Workspace / MCP</code> на EN), липкое сворачивание длинного кода и 3-вкладочная панель настроек.</i></sub>
+<sub><i>Реальный скриншот Google AntiGravity на русском языке с открытой 3-вкладочной панелью настроек AntiGravity RU и включённым режимом <b>Dev-русский</b>.</i></sub>
 
 </div>
 

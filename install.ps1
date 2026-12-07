@@ -1,12 +1,12 @@
-﻿<#
+<#
 .SYNOPSIS
-    Безопасный установщик AntiGravity RU для Windows с проверкой SHA256SUMS.txt из GitHub Releases.
+    Safe AntiGravity RU installer for Windows with SHA256SUMS.txt verification from GitHub Releases.
 
 .EXAMPLE
     irm https://github.com/Lasckuer/antigravity-ru/releases/latest/download/install.ps1 | iex
 
 .EXAMPLE
-    .\install.ps1 -Tag v1.2.0 -InstallDir "$env:USERPROFILE\.antigravity-ru"
+    .\install.ps1 -Tag v1.2.2 -InstallDir "$env:USERPROFILE\.antigravity-ru"
 #>
 
 [CmdletBinding()]
@@ -31,18 +31,18 @@ function Write-Warn([string]$Msg) { Write-Host "[antigravity-ru] $Msg" -Foregrou
 $nodeCmd = Get-Command node -ErrorAction SilentlyContinue
 $npmCmd  = Get-Command npm  -ErrorAction SilentlyContinue
 if (-not $nodeCmd -or -not $npmCmd) {
-    throw "Требуется Node.js 18+ и npm. Установите с https://nodejs.org/ и повторите попытку."
+    throw "Node.js 18+ and npm are required. Install from https://nodejs.org/ and retry."
 }
 $nodeVerRaw = (& node -v).Trim()
 if ($nodeVerRaw -match '^v(\d+)\.') {
     if ([int]$Matches[1] -lt 18) {
-        throw "Найден Node.js $nodeVerRaw, но требуется Node.js 18 или выше."
+        throw "Found Node.js $nodeVerRaw, but Node.js 18 or newer is required."
     }
 }
 
 # 2. Resolve exact immutable Release tag (never pulls mutable main branch)
 if ($Tag -eq "latest" -or [string]::IsNullOrWhiteSpace($Tag)) {
-    Write-Info "Определяю последний релиз $Repo..."
+    Write-Info "Resolving latest release for $Repo..."
     $releaseMeta = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" -Headers $Headers
     $ReleaseTag = [string]$releaseMeta.tag_name
 } else {
@@ -50,9 +50,9 @@ if ($Tag -eq "latest" -or [string]::IsNullOrWhiteSpace($Tag)) {
 }
 
 if ($ReleaseTag -notmatch '^v\d+\.\d+\.\d+([.-][0-9A-Za-z.-]+)?$') {
-    throw "Некорректный формат тега релиза: '$ReleaseTag'"
+    throw "Invalid release tag format: '$ReleaseTag'"
 }
-Write-Info "Выбран релиз: $ReleaseTag"
+Write-Info "Selected release: $ReleaseTag"
 
 $StageDir = Join-Path $env:TEMP ("antigravity-ru-install-" + $PID + "-" + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds())
 New-Item -ItemType Directory -Path $StageDir -Force | Out-Null
@@ -64,7 +64,7 @@ try {
     $ArchivePath = Join-Path $StageDir "source.zip"
     $ExtractDir  = Join-Path $StageDir "extracted"
 
-    Write-Info "Скачиваю SHA256SUMS.txt и артефакты релиза $ReleaseTag..."
+    Write-Info "Downloading SHA256SUMS.txt and release artifacts for $ReleaseTag..."
     Invoke-WebRequest -Uri "$ReleaseBase/SHA256SUMS.txt" -OutFile $SumsPath -Headers $Headers -UseBasicParsing
     Invoke-WebRequest -Uri "$ReleaseBase/ru-localization.js" -OutFile $BundlePath -Headers $Headers -UseBasicParsing
     Invoke-WebRequest -Uri "https://github.com/$Repo/archive/refs/tags/$ReleaseTag.zip" -OutFile $ArchivePath -Headers $Headers -UseBasicParsing
@@ -79,14 +79,14 @@ try {
         }
     }
     if ($ExpectedHashes.Count -eq 0) {
-        throw "SHA256SUMS.txt пуст или повреждён — установка прервана."
+        throw "SHA256SUMS.txt is empty or malformed - installation aborted."
     }
 
     # Extract tagged source archive
     Expand-Archive -Path $ArchivePath -DestinationPath $ExtractDir -Force
     $SourceRoot = (Get-ChildItem -Path $ExtractDir -Directory | Select-Object -First 1).FullName
     if (-not $SourceRoot) {
-        throw "Не удалось найти распакованную папку релиза."
+        throw "Could not locate extracted release directory."
     }
 
     $DistDir = Join-Path $SourceRoot "dist"
@@ -101,26 +101,26 @@ try {
         @{ Key = "launch.cjs";         Path = (Join-Path $SourceRoot "launch.cjs") }
     )
 
-    Write-Info "Проверяю контрольные суммы SHA-256 по SHA256SUMS.txt..."
+    Write-Info "Verifying SHA-256 checksums against SHA256SUMS.txt..."
     foreach ($item in $FilesToVerify) {
         $key = $item.Key
         $fp  = $item.Path
         if (-not $ExpectedHashes.ContainsKey($key)) {
-            throw "В SHA256SUMS.txt отсутствует контрольная сумма для '$key' — установка прервана."
+            throw "Missing checksum for '$key' in SHA256SUMS.txt - installation aborted."
         }
         if (-not (Test-Path -LiteralPath $fp)) {
-            throw "Отсутствует файл '$key' в архиве релиза."
+            throw "Missing file '$key' in release archive."
         }
         $actual = (Get-FileHash -LiteralPath $fp -Algorithm SHA256).Hash.ToLowerInvariant()
         $expected = $ExpectedHashes[$key]
         if ($actual -ne $expected) {
-            throw "ОШИБКА ЦЕЛОСТНОСТИ SHA-256 для '$key'! Ожидалось: $expected, получено: $actual"
+            throw "SHA-256 MISMATCH for '$key'! Expected: $expected, actual: $actual"
         }
         Write-Ok "  SHA-256 OK: $key"
     }
 
-    # 4. Copy verified release files into $InstallDir (preserve existing node_modules if lockfile matches)
-    Write-Info "Устанавливаю файлы в $InstallDir..."
+    # 4. Copy verified release files into $InstallDir
+    Write-Info "Installing files into $InstallDir..."
     New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
     Get-ChildItem -Path $SourceRoot -Force | ForEach-Object {
         $dest = Join-Path $InstallDir $_.Name
@@ -133,21 +133,21 @@ try {
     }
 
     # 5. Install pinned dependencies cleanly (zero postinstall scripts)
-    Write-Info "Устанавливаю зависимость @electron/asar (npm ci --omit=dev --ignore-scripts)..."
+    Write-Info "Installing @electron/asar (npm ci --omit=dev --ignore-scripts)..."
     Push-Location $InstallDir
     try {
         & npm ci --omit=dev --ignore-scripts --no-audit --no-fund
         if ($LASTEXITCODE -ne 0) {
-            throw "npm ci завершился с кодом $LASTEXITCODE"
+            throw "npm ci failed with exit code $LASTEXITCODE"
         }
 
         # 6. Apply patch
         $patchArgs = @("patcher.cjs")
         if ($BuildOnly) { $patchArgs += "--build-only" }
-        Write-Info "Применяю русификацию..."
+        Write-Info "Applying Russian localization patch..."
         & node @patchArgs
         if ($LASTEXITCODE -ne 0) {
-            throw "patcher.cjs завершился с кодом $LASTEXITCODE"
+            throw "patcher.cjs failed with exit code $LASTEXITCODE"
         }
     } finally {
         Pop-Location
@@ -166,21 +166,21 @@ try {
             $sc.TargetPath       = "wscript.exe"
             $sc.Arguments        = "`"$VbsPath`""
             $sc.WorkingDirectory = $InstallDir
-            $sc.Description      = "Запуск Google AntiGravity с автопроверкой русификатора AntiGravity RU"
+            $sc.Description      = "Launch Google AntiGravity with automatic AntiGravity RU patch check"
             if (Test-Path -LiteralPath $AgExe) {
                 $sc.IconLocation = "$AgExe,0"
             }
             $sc.Save()
-            Write-Ok "Создан ярлык на рабочем столе: $LnkPath"
+            Write-Ok "Created Desktop shortcut: $LnkPath"
         } catch {
-            Write-Warn "Не удалось создать ярлык на рабочем столе: $($_.Exception.Message)"
+            Write-Warn "Failed to create Desktop shortcut: $($_.Exception.Message)"
         }
     }
 
-    Write-Ok "Установка AntiGravity RU $ReleaseTag завершена!"
-    Write-Host "  Папка установки: $InstallDir"
-    Write-Host "  Запуск с автообновлением патча: npm run launch (или ярлык 'AntiGravity (RU)' на рабочем столе)"
-    Write-Host "  Откат к оригиналу: cd `"$InstallDir`" && npm run unpatch"
+    Write-Ok "AntiGravity RU $ReleaseTag installed successfully!"
+    Write-Host "  Install directory: $InstallDir"
+    Write-Host "  Smart launch:      npm run launch (or Desktop shortcut 'AntiGravity (RU)')"
+    Write-Host "  Restore original:  cd `"$InstallDir`"; npm run unpatch"
 } finally {
     if (Test-Path -LiteralPath $StageDir) {
         Remove-Item -LiteralPath $StageDir -Recurse -Force -ErrorAction SilentlyContinue

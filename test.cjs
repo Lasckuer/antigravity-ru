@@ -361,6 +361,15 @@ test('verified installers exist, enforce SHA256SUMS.txt, and never pull mutable 
         assert.ok(content.includes('npm ci --omit=dev --ignore-scripts'), `${file} must use pinned npm ci --ignore-scripts`);
         assert.strictEqual(content.includes('raw.githubusercontent.com'), false, `${file} must not pull raw main`);
     }
+    const ps1Buf = fs.readFileSync(path.join(__dirname, 'install.ps1'));
+    assert.strictEqual(
+        ps1Buf[0] === 0xEF && ps1Buf[1] === 0xBB && ps1Buf[2] === 0xBF,
+        false,
+        'install.ps1 must not have a UTF-8 BOM (breaks irm | iex in Windows PowerShell 5.1)'
+    );
+    for (let i = 0; i < ps1Buf.length; i++) {
+        assert.ok(ps1Buf[i] <= 0x7F, `install.ps1 must be pure 7-bit ASCII for PowerShell 5.1 irm | iex (found byte 0x${ps1Buf[i].toString(16)} at offset ${i})`);
+    }
 });
 
 test('all CLI scripts have valid JS syntax', () => {

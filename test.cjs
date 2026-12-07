@@ -36,31 +36,75 @@ function createSandboxWindow(initialLang, sharedNativeMap, sharedCookieJar) {
     const cookieJar = sharedCookieJar || new Map();
 
     const elementsById = new Map();
-    const makeEl = (tag) => ({
-        tagName: String(tag || 'DIV').toUpperCase(),
-        nodeType: 1,
-        id: '',
-        type: '',
-        textContent: '',
-        title: '',
-        style: {},
-        childNodes: [],
-        attrs: new Map(),
-        setAttribute(k, v) { this.attrs.set(k, String(v)); },
-        getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; },
-        hasAttribute(k) { return this.attrs.has(k); },
-        removeAttribute(k) { this.attrs.delete(k); },
-        closest() { return null; },
-        addEventListener() {},
-        appendChild(child) {
-            this.childNodes.push(child);
-            if (child && child.id) elementsById.set(child.id, child);
-            return child;
-        },
-        remove() {
-            if (this.id) elementsById.delete(this.id);
-        }
-    });
+    const makeEl = (tag) => {
+        const el = {
+            tagName: String(tag || 'DIV').toUpperCase(),
+            nodeType: 1,
+            id: '',
+            className: '',
+            type: '',
+            textContent: '',
+            title: '',
+            style: {},
+            childNodes: [],
+            attrs: new Map(),
+            _listeners: new Map(),
+            get firstChild() { return this.childNodes[0] || null; },
+            setAttribute(k, v) { this.attrs.set(k, String(v)); },
+            getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; },
+            hasAttribute(k) { return this.attrs.has(k); },
+            removeAttribute(k) { this.attrs.delete(k); },
+            closest() { return null; },
+            querySelector(sel) {
+                const match = (n) => {
+                    if (!n || n.nodeType !== 1) return false;
+                    if (sel.startsWith('.')) return String(n.className || '').split(/\s+/).includes(sel.slice(1));
+                    return n.tagName === sel.toUpperCase();
+                };
+                const walk = (arr) => {
+                    for (const c of arr) {
+                        if (match(c)) return c;
+                        if (c && c.childNodes && c.childNodes.length) {
+                            const hit = walk(c.childNodes);
+                            if (hit) return hit;
+                        }
+                    }
+                    return null;
+                };
+                return walk(this.childNodes);
+            },
+            addEventListener(type, fn) {
+                if (!this._listeners.has(type)) this._listeners.set(type, []);
+                this._listeners.get(type).push(fn);
+            },
+            click() {
+                const fns = this._listeners.get('click') || [];
+                for (const fn of fns) fn({ preventDefault() {}, stopPropagation() {} });
+            },
+            appendChild(child) {
+                this.childNodes.push(child);
+                if (child && typeof child === 'object') child.parentElement = this;
+                if (child && child.id) elementsById.set(child.id, child);
+                return child;
+            },
+            insertBefore(child, ref) {
+                const idx = this.childNodes.indexOf(ref);
+                if (idx >= 0) this.childNodes.splice(idx, 0, child);
+                else this.childNodes.unshift(child);
+                if (child && typeof child === 'object') child.parentElement = this;
+                if (child && child.id) elementsById.set(child.id, child);
+                return child;
+            },
+            remove() {
+                if (this.id) elementsById.delete(this.id);
+                if (this.parentElement && Array.isArray(this.parentElement.childNodes)) {
+                    const idx = this.parentElement.childNodes.indexOf(this);
+                    if (idx >= 0) this.parentElement.childNodes.splice(idx, 1);
+                }
+            }
+        };
+        return el;
+    };
 
     const head = makeEl('HEAD');
     const body = makeEl('BODY');
@@ -116,7 +160,8 @@ function createSandboxWindow(initialLang, sharedNativeMap, sharedCookieJar) {
         clearTimeout,
         console,
         __store: store,
-        __elementsById: elementsById
+        __elementsById: elementsById,
+        __listeners: listeners
     };
     sandbox.window = sandbox;
     sandbox.self = sandbox;
@@ -250,13 +295,171 @@ test('Zen UI settings widen chat ancestors and hide ONLY Upgrade banner (keeping
         assert.strictEqual(usageRow.getAttribute('data-agy-ru-upgrade-hidden'), null);
         assert.strictEqual(modelMenu.getAttribute('data-agy-ru-upgrade-hidden'), null);
 
-        win.__antigravity_ru_settings.update({ chatWidth: 'default', hideUpgradeBanner: false });
+        win.__antigravity_ru_settings.update({
+            chatWidth: 'default',
+            hideUpgradeBanner: false,
+            chatFontScale: '100',
+            codeLigatures: true,
+            codeFolding: false,
+            turnNav: false
+        });
         assert.strictEqual(win.__elementsById.has('antigravity-ru-zen-style'), false);
         assert.strictEqual(chatCol.getAttribute('data-agy-ru-wide'), null);
         assert.strictEqual(upgradeFooter.getAttribute('data-agy-ru-upgrade-hidden'), null);
+        win.__antigravity_ru_settings.reset();
     } finally {
         win.document.querySelectorAll = origQSA;
     }
+});
+
+test('Workbench UX: chat font scale, code ligatures, long code-block folding (>=48 lines), and Alt+Up/Down turn nav', () => {
+    const s = createSandboxWindow();
+    const longPre = s.document.createElement('PRE');
+    longPre.textContent = Array.from({ length: 60 }, (_, i) => `const line${i} = ${i};`).join('\n');
+    const shortPre = s.document.createElement('PRE');
+    shortPre.textContent = 'const a = 1;\nconst b = 2;';
+
+    const turn1 = s.document.createElement('DIV');
+    const turn2 = s.document.createElement('DIV');
+    let scrolledTo = null;
+    turn1.scrollIntoView = () => { scrolledTo = turn1; };
+    turn2.scrollIntoView = () => { scrolledTo = turn2; };
+
+    const origQSA = s.document.querySelectorAll;
+    s.document.querySelectorAll = (sel) => {
+        if (sel === 'pre') return [longPre, shortPre];
+        if (sel === '.agy-ru-code-fold-bar') {
+            const bar = longPre.querySelector('.agy-ru-code-fold-bar');
+            return bar ? [bar] : [];
+        }
+        if (sel === '[data-agy-ru-code-foldable="1"]') {
+            return longPre.getAttribute('data-agy-ru-code-foldable') === '1' ? [longPre] : [];
+        }
+        if (sel === '[data-testid="user-message-content"]') return [turn1, turn2];
+        if (sel === '[data-agy-ru-turn-focus="1"]') {
+            return [turn1, turn2].filter((t) => t.getAttribute('data-agy-ru-turn-focus') === '1');
+        }
+        return [];
+    };
+
+    try {
+        s.__antigravity_ru_settings.update({ chatFontScale: '110', codeLigatures: false, codeFolding: true, turnNav: true });
+        const zenStyle = s.__elementsById.get('antigravity-ru-zen-style');
+        assert.ok(zenStyle.textContent.includes('font-size: 110%'), 'chat font scale CSS should be applied');
+        assert.ok(zenStyle.textContent.includes('font-variant-ligatures: none'), 'code ligatures disable CSS should be applied');
+
+        assert.strictEqual(longPre.getAttribute('data-agy-ru-code-foldable'), '1');
+        assert.strictEqual(longPre.getAttribute('data-agy-ru-code-folded'), '0', 'long code block starts expanded');
+        assert.strictEqual(shortPre.getAttribute('data-agy-ru-code-foldable'), null, 'short code block is untouched');
+
+        const foldBtn = longPre.querySelector('.agy-ru-code-fold-btn');
+        assert.ok(foldBtn, 'sticky fold button should be mounted on >=48 line block');
+        assert.ok(foldBtn.textContent.includes('Свернуть'));
+        foldBtn.click();
+        assert.strictEqual(longPre.getAttribute('data-agy-ru-code-folded'), '1');
+        assert.ok(foldBtn.textContent.includes('Развернуть'));
+
+        // Turn navigation Alt+Up / Alt+Down
+        s.__antigravity_ru_workbench.resetTurnNavIndex();
+        const movedUp = s.__antigravity_ru_workbench.navigateTurn(-1);
+        assert.strictEqual(movedUp, turn1);
+        assert.strictEqual(scrolledTo, turn1);
+        assert.strictEqual(turn1.getAttribute('data-agy-ru-turn-focus'), '1');
+        const movedDown = s.__antigravity_ru_workbench.navigateTurn(1);
+        assert.strictEqual(movedDown, turn2);
+        assert.strictEqual(scrolledTo, turn2);
+
+        // Disabling codeFolding cleanly strips injected bars and attributes
+        s.__antigravity_ru_settings.update({ codeFolding: false });
+        assert.strictEqual(longPre.getAttribute('data-agy-ru-code-foldable'), null);
+        assert.strictEqual(longPre.querySelector('.agy-ru-code-fold-bar'), null);
+    } finally {
+        s.document.querySelectorAll = origQSA;
+    }
+});
+
+test('DOM engine ping-pong circuit breaker & external auto-yield prevent fighting React/mods', () => {
+    const s = createSandboxWindow();
+    const eng = s.__antigravity_ru_engine;
+    assert.ok(eng, 'engine diagnostic API should exist');
+
+    // 1. Ping-pong circuit breaker: simulate React reverting the same text node back to English repeatedly
+    const btn = s.document.createElement('BUTTON');
+    const txt = { nodeType: 3, nodeValue: 'Stop', parentElement: btn };
+    btn.childNodes.push(txt);
+    for (let i = 0; i < 5; i++) {
+        txt.nodeValue = 'Stop';
+        eng.translateTextNode(txt);
+        assert.strictEqual(txt.nodeValue, 'Остановить');
+    }
+    // 6th rapid overwrite within window trips the circuit breaker and stops fighting
+    txt.nodeValue = 'Stop';
+    eng.translateTextNode(txt);
+    assert.strictEqual(txt.nodeValue, 'Stop', 'circuit breaker must pause translating flapping node');
+    assert.ok(eng.getStats().pingPongTrips >= 1, 'trip counter should increment');
+
+    // 2. Auto-yield via external marker attribute & global flag
+    const extBtn = s.document.createElement('BUTTON');
+    extBtn.closest = (sel) => (sel.includes('data-i18n-managed="external"') ? extBtn : null);
+    const extTxt = { nodeType: 3, nodeValue: 'Stop', parentElement: extBtn };
+    eng.translateTextNode(extTxt);
+    assert.strictEqual(extTxt.nodeValue, 'Stop', 'externally managed node must be skipped');
+
+    s.__antigravity_external_i18n = true;
+    const normalBtn = s.document.createElement('BUTTON');
+    const normalTxt = { nodeType: 3, nodeValue: 'Stop', parentElement: normalBtn };
+    eng.translateTextNode(normalTxt);
+    assert.strictEqual(normalTxt.nodeValue, 'Stop', 'global external i18n yield must pause translations');
+    s.__antigravity_external_i18n = false;
+});
+
+test('Settings JSON export/import sanitizes values and syncs settings to subframes', () => {
+    const s = createSandboxWindow();
+    s.__antigravity_ru_settings.update({
+        devRussian: true,
+        chatWidth: 'full',
+        chatFontScale: '120',
+        codeLigatures: false,
+        codeFolding: false,
+        turnNav: false
+    });
+    const exported = s.__antigravity_ru_settings.exportJson();
+    const parsed = JSON.parse(exported);
+    assert.strictEqual(parsed.format, 'antigravity-ru-settings');
+    assert.strictEqual(parsed.settings.chatFontScale, '120');
+    assert.strictEqual(parsed.settings.codeLigatures, false);
+
+    // Import into a fresh window (with malicious/invalid field mixed in)
+    const s2 = createSandboxWindow();
+    const badRes = s2.__antigravity_ru_settings.importJson('{not valid json');
+    assert.strictEqual(badRes.ok, false);
+
+    const payload = JSON.parse(exported);
+    payload.settings.chatFontScale = '999'; // invalid -> must sanitize to '100'
+    payload.settings.extraProp = 'ignored';
+    const okRes = s2.__antigravity_ru_settings.importJson(JSON.stringify(payload));
+    assert.strictEqual(okRes.ok, true);
+    assert.strictEqual(s2.__antigravity_ru_settings.get().chatFontScale, '100');
+    assert.strictEqual(s2.__antigravity_ru_settings.get().chatWidth, 'full');
+    assert.strictEqual(s2.__antigravity_ru_settings.get().codeLigatures, false);
+    assert.strictEqual('extraProp' in s2.__antigravity_ru_settings.get(), false);
+
+    // Subframe postMessage settings sync (strictly accepts parent/top, rejects untrusted source)
+    const msgListeners = s2.__listeners.get('message') || [];
+    assert.ok(msgListeners.length > 0);
+    msgListeners.forEach((fn) => fn({
+        source: {},
+        data: { type: 'ANTIGRAVITY_RU_SETTINGS_SYNC', settings: { chatFontScale: '90', codeLigatures: true } }
+    }));
+    assert.strictEqual(s2.__antigravity_ru_settings.get().chatFontScale, '100', 'untrusted iframe source must be ignored');
+
+    const trustedTop = vm.runInContext('window.top', s2);
+    msgListeners.forEach((fn) => fn({
+        source: trustedTop,
+        data: { type: 'ANTIGRAVITY_RU_SETTINGS_SYNC', settings: { chatFontScale: '90', codeLigatures: true } }
+    }));
+    assert.strictEqual(s2.__antigravity_ru_settings.get().chatFontScale, '90');
+    assert.strictEqual(s2.__antigravity_ru_settings.get().codeLigatures, true);
 });
 
 test('Secret Guard detects and redacts leaked keys/tokens with zero false positives', () => {
@@ -319,13 +522,53 @@ test('opt-in dev collector is OFF by default and exports clean JSON when enabled
     assert.strictEqual(win.__elementsById.has('antigravity-ru-collector'), false);
 });
 
-test('bundle contains zero network/MCP/HTTP/eval backdoors or personal paths', () => {
-    assert.strictEqual(bundleCode.includes('127.0.0.1:39228'), false);
-    assert.strictEqual(bundleCode.includes('raw.githubusercontent.com'), false);
-    assert.strictEqual(bundleCode.includes('(0, eval)'), false);
-    assert.strictEqual(bundleCode.includes('new Function('), false);
-    assert.strictEqual(bundleCode.includes('C:\\\\Antigravity projects'), false);
-    assert.strictEqual(bundleCode.includes('passwall'), false);
+test('bundle contains zero network/MCP/HTTP/eval backdoors, zero personal paths, and fits size budget', () => {
+    const forbidden = [
+        '127.0.0.1:39228',
+        'raw.githubusercontent.com',
+        '(0, eval)',
+        'new Function(',
+        'new XMLHttpRequest',
+        'new WebSocket(',
+        'http.createServer',
+        'net.createServer',
+        'C:\\\\Antigravity projects',
+        'passwall'
+    ];
+    for (const token of forbidden) {
+        assert.strictEqual(bundleCode.includes(token), false, `bundle must not contain forbidden token: ${token}`);
+    }
+    assert.strictEqual(/\bfetch\s*\(/.test(bundleCode), false, 'bundle must not call fetch()');
+    assert.strictEqual(/\beval\s*\(/.test(bundleCode), false, 'bundle must not call eval()');
+    const sizeBytes = Buffer.byteLength(bundleCode, 'utf8');
+    assert.ok(sizeBytes < 4.5 * 1024 * 1024, `bundle size budget exceeded: ${(sizeBytes / 1024 / 1024).toFixed(2)} MB`);
+});
+
+test('CI version & CHANGELOG hygiene gate: package.json, package-lock.json, and CHANGELOG.md are in sync', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
+    const lock = JSON.parse(fs.readFileSync(path.join(__dirname, 'package-lock.json'), 'utf8'));
+    const changelog = fs.readFileSync(path.join(__dirname, 'CHANGELOG.md'), 'utf8');
+    assert.match(pkg.version, /^\d+\.\d+\.\d+$/, 'package.json version must be strict SemVer');
+    assert.strictEqual(lock.version, pkg.version, 'package-lock.json version must match package.json');
+    assert.strictEqual(lock.packages[''].version, pkg.version, 'package-lock.json root package version must match package.json');
+    const esc = pkg.version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const sectionRe = new RegExp(`## \\[${esc}\\][^\\n]*\\n([\\s\\S]*?)(?=\\n---\\n|\\n## \\[|$)`);
+    const match = changelog.match(sectionRe);
+    assert.ok(match && match[1].trim().length > 20, `CHANGELOG.md must contain release notes section for [${pkg.version}]`);
+});
+
+test('patcher --doctor returns structured diagnostics without throwing', () => {
+    const { runDoctor } = require('./patcher.cjs');
+    const fakePaths = {
+        appBundle: path.join(__dirname, '__nonexistent_ag__'),
+        asarPath: path.join(__dirname, '__nonexistent_ag__', 'app.asar'),
+        bakPath: path.join(__dirname, '__nonexistent_ag__', 'app.asar.bak')
+    };
+    const res = runDoctor(fakePaths, { silent: true });
+    assert.strictEqual(typeof res.ok, 'boolean');
+    assert.strictEqual(res.ok, false, 'missing app.asar should fail doctor');
+    assert.ok(Array.isArray(res.checks) && res.checks.length >= 3);
+    assert.strictEqual(res.checks.find((c) => c.name === 'Node.js').level, 'OK');
 });
 
 test('settings & language persist across IDE restarts with new random localhost port (wiped localStorage)', () => {
@@ -340,9 +583,19 @@ test('settings & language persist across IDE restarts with new random localhost 
     // Session 2 (new random port -> fresh empty localStorage, same native app_storage.json)
     const s2 = createSandboxWindow(null, nativeMap, new Map());
     assert.strictEqual(s2.__antigravity_get_lang(), 'en');
+    const expectedPersisted = {
+        devRussian: true,
+        secretGuard: false,
+        chatWidth: 'wide',
+        hideUpgradeBanner: true,
+        chatFontScale: '100',
+        codeLigatures: true,
+        codeFolding: true,
+        turnNav: true
+    };
     assert.deepStrictEqual(
         JSON.parse(JSON.stringify(s2.__antigravity_ru_settings.get())),
-        { devRussian: true, secretGuard: false, chatWidth: 'wide', hideUpgradeBanner: true }
+        expectedPersisted
     );
 
     // Session 3 (native storage unavailable -> falls back to host-scoped cookie across ports)
@@ -350,7 +603,7 @@ test('settings & language persist across IDE restarts with new random localhost 
     assert.strictEqual(s3.__antigravity_get_lang(), 'en');
     assert.deepStrictEqual(
         JSON.parse(JSON.stringify(s3.__antigravity_ru_settings.get())),
-        { devRussian: true, secretGuard: false, chatWidth: 'wide', hideUpgradeBanner: true }
+        expectedPersisted
     );
 });
 

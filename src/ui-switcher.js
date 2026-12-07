@@ -14,6 +14,20 @@ function broadcastLangToSubframes(lang) {
     } catch {}
 }
 
+function broadcastSettingsToSubframes(settings) {
+    if (typeof document === 'undefined' || !document.querySelectorAll) return;
+    try {
+        const frames = document.querySelectorAll('iframe');
+        for (let i = 0; i < frames.length; i++) {
+            try {
+                if (frames[i] && frames[i].contentWindow) {
+                    frames[i].contentWindow.postMessage({ type: 'ANTIGRAVITY_RU_SETTINGS_SYNC', settings }, '*');
+                }
+            } catch {}
+        }
+    } catch {}
+}
+
 function applyLanguageMode(nextLang, persist) {
     const lang = persist ? setSavedLanguage(nextLang) : (currentUiLang = (nextLang === 'en' ? 'en' : 'ru'));
 
@@ -29,6 +43,10 @@ function applyLanguageMode(nextLang, persist) {
 
     if (persist) {
         broadcastLangToSubframes(lang);
+    }
+
+    if (typeof runZenUiDomPass === 'function') {
+        runZenUiDomPass();
     }
 
     updateLangSwitcherPill();
@@ -87,12 +105,22 @@ function syncSettingsPanelUi() {
     syncToggle('agy-ru-opt-devru', Boolean(cfg.devRussian));
     syncToggle('agy-ru-opt-secret', cfg.secretGuard !== false);
     syncToggle('agy-ru-opt-upgrade', Boolean(cfg.hideUpgradeBanner));
+    syncToggle('agy-ru-opt-ligatures', cfg.codeLigatures !== false);
+    syncToggle('agy-ru-opt-codefold', cfg.codeFolding !== false);
+    syncToggle('agy-ru-opt-turnnav', cfg.turnNav !== false);
     syncToggle('agy-ru-opt-collector', typeof window !== 'undefined' && window.__antigravity_ru_collector ? window.__antigravity_ru_collector.isEnabled() : false);
 
     const widthButtons = document.querySelectorAll('#antigravity-ru-panel [data-chat-width]');
     for (let i = 0; i < widthButtons.length; i++) {
         const b = widthButtons[i];
         b.setAttribute('data-active', b.getAttribute('data-chat-width') === (cfg.chatWidth || 'default') ? '1' : '0');
+    }
+
+    const scaleButtons = document.querySelectorAll('#antigravity-ru-panel [data-font-scale]');
+    const curScale = cfg.chatFontScale || '100';
+    for (let i = 0; i < scaleButtons.length; i++) {
+        const b = scaleButtons[i];
+        b.setAttribute('data-active', b.getAttribute('data-font-scale') === curScale ? '1' : '0');
     }
 
     const langButtons = document.querySelectorAll('#antigravity-ru-panel [data-set-lang]');
@@ -226,6 +254,47 @@ function buildSettingsPanel() {
     widthRow.appendChild(widthSeg);
     panel.appendChild(widthRow);
 
+    // Chat font scale segmented control
+    const scaleRow = document.createElement('div');
+    scaleRow.className = 'agy-p-row agy-p-row-col';
+    const scaleLbl = document.createElement('div');
+    scaleLbl.className = 'agy-p-lbl';
+    scaleLbl.textContent = 'Шрифт чата';
+    const scaleSeg = document.createElement('div');
+    scaleSeg.className = 'agy-p-seg agy-p-seg-full';
+    [['90', '90%'], ['100', '100%'], ['110', '110%'], ['120', '120%']].forEach(([val, text]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('data-font-scale', val);
+        b.textContent = text;
+        b.addEventListener('click', () => updateAgySettings({ chatFontScale: val }, true));
+        scaleSeg.appendChild(b);
+    });
+    scaleRow.appendChild(scaleLbl);
+    scaleRow.appendChild(scaleSeg);
+    panel.appendChild(scaleRow);
+
+    addSwitchRow(
+        'agy-ru-opt-codefold',
+        'Сворачивать код',
+        'Липкая кнопка для блоков от 48 строк',
+        () => updateAgySettings({ codeFolding: !getAgySettings().codeFolding }, true)
+    );
+
+    addSwitchRow(
+        'agy-ru-opt-turnnav',
+        'Навигация по чату',
+        'Alt+↑ / Alt+↓ переход между промптами',
+        () => updateAgySettings({ turnNav: !getAgySettings().turnNav }, true)
+    );
+
+    addSwitchRow(
+        'agy-ru-opt-ligatures',
+        'Лигатуры в коде',
+        'Отображать составные символы (===, =>)',
+        () => updateAgySettings({ codeLigatures: !getAgySettings().codeLigatures }, true)
+    );
+
     addSwitchRow(
         'agy-ru-opt-upgrade',
         'Скрыть Upgrade',
@@ -244,6 +313,67 @@ function buildSettingsPanel() {
             }
         }
     );
+
+    // Local JSON config backup/restore
+    const ioRow = document.createElement('div');
+    ioRow.className = 'agy-p-io';
+
+    const exportBtn = document.createElement('button');
+    exportBtn.type = 'button';
+    exportBtn.id = 'agy-ru-export-cfg';
+    exportBtn.className = 'agy-p-io-btn';
+    exportBtn.textContent = 'Экспорт JSON';
+    exportBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        try {
+            const json = exportAgySettingsJson();
+            if (typeof Blob !== 'undefined' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+                const blob = new Blob([json], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'antigravity-ru-settings.json';
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            }
+            exportBtn.textContent = 'Сохранено ✓';
+            setTimeout(() => { exportBtn.textContent = 'Экспорт JSON'; }, 1500);
+        } catch {}
+    });
+
+    const importInput = document.createElement('input');
+    importInput.type = 'file';
+    importInput.accept = '.json,application/json';
+    importInput.style.display = 'none';
+    importInput.addEventListener('change', () => {
+        const file = importInput.files && importInput.files[0];
+        if (!file || typeof FileReader === 'undefined') return;
+        const reader = new FileReader();
+        reader.onload = () => {
+            const res = importAgySettingsJson(String(reader.result || ''));
+            importBtn.textContent = res.ok ? 'Импортировано ✓' : 'Ошибка JSON';
+            setTimeout(() => { importBtn.textContent = 'Импорт JSON'; }, 1800);
+        };
+        reader.readAsText(file);
+        importInput.value = '';
+    });
+
+    const importBtn = document.createElement('button');
+    importBtn.type = 'button';
+    importBtn.id = 'agy-ru-import-cfg';
+    importBtn.className = 'agy-p-io-btn';
+    importBtn.textContent = 'Импорт JSON';
+    importBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        importInput.click();
+    });
+
+    ioRow.appendChild(exportBtn);
+    ioRow.appendChild(importBtn);
+    ioRow.appendChild(importInput);
+    panel.appendChild(ioRow);
 
     return panel;
 }
@@ -275,12 +405,16 @@ function mountLangSwitcherUi() {
         }, true);
 
         window.addEventListener('message', (ev) => {
-            if (!ev || !ev.data || ev.data.type !== 'ANTIGRAVITY_RU_LANG_SYNC') return;
-            // Accept language sync strictly from parent/top window (never from untrusted child iframes)
+            if (!ev || !ev.data) return;
+            // Accept sync strictly from parent/top window (never from untrusted child iframes)
             if (ev.source !== window.parent && ev.source !== window.top) return;
-            const next = ev.data.lang;
-            if ((next === 'ru' || next === 'en') && next !== getSavedLanguage()) {
-                applyLanguageMode(next, false);
+            if (ev.data.type === 'ANTIGRAVITY_RU_LANG_SYNC') {
+                const next = ev.data.lang;
+                if ((next === 'ru' || next === 'en') && next !== getSavedLanguage()) {
+                    applyLanguageMode(next, false);
+                }
+            } else if (ev.data.type === 'ANTIGRAVITY_RU_SETTINGS_SYNC' && ev.data.settings && typeof ev.data.settings === 'object') {
+                updateAgySettings(ev.data.settings, false);
             }
         });
 
@@ -363,7 +497,9 @@ function mountLangSwitcherUi() {
     right: 12px;
     bottom: 38px;
     z-index: 2147483002;
-    width: 268px;
+    width: 274px;
+    max-height: calc(100vh - 64px);
+    overflow-y: auto;
     padding: 10px 12px;
     border-radius: 12px;
     border: 1px solid rgba(138, 180, 248, 0.32);
@@ -500,6 +636,26 @@ function mountLangSwitcherUi() {
 #antigravity-ru-panel .agy-p-seg button[data-active="1"] {
     background: #1a73e8;
     color: #fff;
+}
+#antigravity-ru-panel .agy-p-io {
+    display: flex;
+    gap: 6px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+#antigravity-ru-panel .agy-p-io-btn {
+    flex: 1;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.06);
+    color: #d2e3fc;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+#antigravity-ru-panel .agy-p-io-btn:hover {
+    background: rgba(138, 180, 248, 0.18);
 }
 `;
         (document.head || document.documentElement).appendChild(style);

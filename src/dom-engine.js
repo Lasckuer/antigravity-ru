@@ -15,6 +15,49 @@ window.__antigravity_translate_string = function(str) {
 let translationObserver = null;
 let isTranslating = false;
 
+// Ping-pong circuit breaker: prevents fighting React if host repeatedly overwrites a Text node
+const PING_PONG_WINDOW_MS = 1500;
+const PING_PONG_MAX_WRITES = 5;
+const PING_PONG_COOLDOWN_MS = 10000;
+const nodePingPongState = typeof WeakMap === 'function' ? new WeakMap() : null;
+let pingPongTripsTotal = 0;
+
+function isExternalI18nYieldActive() {
+    return typeof window !== 'undefined' && window.__antigravity_external_i18n === true;
+}
+
+function isNodeCircuitOpen(node) {
+    if (!nodePingPongState || !node || typeof node !== 'object') return false;
+    const st = nodePingPongState.get(node);
+    return !!(st && st.blockedUntil > Date.now());
+}
+
+function recordNodeTranslationWrite(node) {
+    if (!nodePingPongState || !node || typeof node !== 'object') return true;
+    const now = Date.now();
+    let st = nodePingPongState.get(node);
+    if (!st || (now - st.windowStart) > PING_PONG_WINDOW_MS) {
+        st = { windowStart: now, count: 1, blockedUntil: 0 };
+        nodePingPongState.set(node, st);
+        return true;
+    }
+    st.count++;
+    if (st.count > PING_PONG_MAX_WRITES) {
+        st.blockedUntil = now + PING_PONG_COOLDOWN_MS;
+        pingPongTripsTotal++;
+        return false;
+    }
+    return true;
+}
+
+if (typeof window !== 'undefined') {
+    window.__antigravity_ru_engine = {
+        getStats: () => ({ pingPongTrips: pingPongTripsTotal }),
+        isExternalYieldActive: isExternalI18nYieldActive,
+        translateTextNode: (n) => translateTextNode(n)
+    };
+}
+
 function isProtectedChatOrDocProse(node) {
     if (!node || node.nodeType !== Node.TEXT_NODE) return false;
     const pEl = node.parentElement;
@@ -2456,11 +2499,12 @@ function isSlashCommandNameNode(node, normalized) {
 
 function translateTextNode(node) {
     try {
-        if (isEnglishMode()) return;
-        if (node.nodeType !== Node.TEXT_NODE) return;
+        if (isEnglishMode() || isExternalI18nYieldActive()) return;
+        if (!node || node.nodeType !== Node.TEXT_NODE) return;
+        if (isNodeCircuitOpen(node)) return;
         const pElFast = node.parentElement;
         if (pElFast && typeof pElFast.closest === 'function') {
-            if (pElFast.closest('#antigravity-ru-switcher-wrap, #antigravity-ru-switcher, #antigravity-ru-panel, #antigravity-ru-collector, #antigravity-ru-secret-banner, script, style, [contenteditable="true"], code, pre, .code-block, .code-line, .line-content, .notebook-code-input, .notebook-code-outputs, [data-testid="background-task-command"], span.token, .view-lines, .view-line, .margin-view-overlays, .minimap, .xterm, .terminal-container')) {
+            if (pElFast.closest('#antigravity-ru-switcher-wrap, #antigravity-ru-switcher, #antigravity-ru-panel, #antigravity-ru-collector, #antigravity-ru-secret-banner, .agy-ru-code-fold-bar, [data-i18n-managed="external"], [data-agy-no-translate="1"], script, style, [contenteditable="true"], code, pre, .code-block, .code-line, .line-content, .notebook-code-input, .notebook-code-outputs, [data-testid="background-task-command"], span.token, .view-lines, .view-line, .margin-view-overlays, .minimap, .xterm, .terminal-container')) {
                 return;
             }
             if (
@@ -3015,6 +3059,8 @@ function translateTextNode(node) {
             }
 
             
+            if (!recordNodeTranslationWrite(node)) return;
+
             const match = node.nodeValue.match(/^(\s*)([\s\S]*?)(\s*)$/);
             if (match) {
                 let leadingSpaces = match[1];
@@ -3036,7 +3082,7 @@ function translateTextNode(node) {
 
 function translatePlaceholder(element) {
     try {
-        if (isEnglishMode()) return;
+        if (isEnglishMode() || isExternalI18nYieldActive()) return;
         if (!element || element.nodeType !== Node.ELEMENT_NODE || !element.getAttribute) return;
         if (element.tagName !== 'INPUT' && element.tagName !== 'TEXTAREA') return;
         const placeholder = element.getAttribute('placeholder');
@@ -3065,7 +3111,7 @@ function translatePlaceholder(element) {
 
 function translateTitle(element) {
     try {
-        if (isEnglishMode()) return;
+        if (isEnglishMode() || isExternalI18nYieldActive()) return;
         if (!element || element.nodeType !== Node.ELEMENT_NODE || !element.getAttribute) return;
         const title = element.getAttribute('title');
         const tooltip = element.getAttribute('data-tooltip');
@@ -3138,7 +3184,7 @@ function translateTitle(element) {
 
 function translateAriaLabel(element) {
     try {
-        if (isEnglishMode()) return;
+        if (isEnglishMode() || isExternalI18nYieldActive()) return;
         if (!element || element.nodeType !== Node.ELEMENT_NODE || !element.getAttribute) return;
         const ariaLabel = element.getAttribute('aria-label');
         if (!ariaLabel || typeof ariaLabel !== 'string') return;
@@ -3164,7 +3210,7 @@ function translateAriaLabel(element) {
 }
 
 function translateTree(root) {
-    if (isTranslating || isEnglishMode()) return;
+    if (isTranslating || isEnglishMode() || isExternalI18nYieldActive()) return;
     isTranslating = true;
     
     try {

@@ -10,8 +10,14 @@ const AGY_DEFAULT_SETTINGS = Object.freeze({
     devRussian: false,
     secretGuard: true,
     chatWidth: 'default', // 'default' | 'wide' | 'full'
-    hideUpgradeBanner: false
+    hideUpgradeBanner: false,
+    chatFontScale: '100', // '90' | '100' | '110' | '120'
+    codeLigatures: true,
+    codeFolding: true,
+    turnNav: true
 });
+
+const VALID_FONT_SCALES = new Set(['90', '100', '110', '120']);
 
 function readCookieValue(name) {
     try {
@@ -98,11 +104,17 @@ const DEV_RUSSIAN_KEEP_EN = new Set([
 function sanitizeAgySettings(raw) {
     const src = raw && typeof raw === 'object' ? raw : {};
     const width = src.chatWidth === 'wide' || src.chatWidth === 'full' ? src.chatWidth : 'default';
+    const rawScale = src.chatFontScale !== undefined && src.chatFontScale !== null ? String(src.chatFontScale) : '100';
+    const fontScale = VALID_FONT_SCALES.has(rawScale) ? rawScale : '100';
     return {
         devRussian: Boolean(src.devRussian),
         secretGuard: src.secretGuard === undefined ? true : Boolean(src.secretGuard),
         chatWidth: width,
-        hideUpgradeBanner: Boolean(src.hideUpgradeBanner)
+        hideUpgradeBanner: Boolean(src.hideUpgradeBanner),
+        chatFontScale: fontScale,
+        codeLigatures: src.codeLigatures === undefined ? true : Boolean(src.codeLigatures),
+        codeFolding: src.codeFolding === undefined ? true : Boolean(src.codeFolding),
+        turnNav: src.turnNav === undefined ? true : Boolean(src.turnNav)
     };
 }
 
@@ -132,6 +144,9 @@ function updateAgySettings(patch, persist = true) {
 
     if (persist) {
         writePersistentKey(AGY_SETTINGS_STORAGE_KEY, JSON.stringify(currentAgySettings));
+        if (typeof broadcastSettingsToSubframes === 'function') {
+            broadcastSettingsToSubframes(currentAgySettings);
+        }
     }
 
     if (prev.devRussian !== currentAgySettings.devRussian) {
@@ -162,10 +177,42 @@ function isDevRussianKeptTerm(lowerKey) {
     return DEV_RUSSIAN_KEEP_EN.has(lowerKey);
 }
 
+function exportAgySettingsJson() {
+    const payload = {
+        format: 'antigravity-ru-settings',
+        schema: 1,
+        version: typeof AGY_RU_VERSION === 'string' ? AGY_RU_VERSION : '',
+        lang: typeof getSavedLanguage === 'function' ? getSavedLanguage() : 'ru',
+        settings: getAgySettings()
+    };
+    return JSON.stringify(payload, null, 2);
+}
+
+function importAgySettingsJson(rawText) {
+    try {
+        const parsed = typeof rawText === 'string' ? JSON.parse(rawText) : rawText;
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            return { ok: false, error: 'Некорректный JSON настроек' };
+        }
+        const cfgObj = parsed.settings && typeof parsed.settings === 'object' && !Array.isArray(parsed.settings)
+            ? parsed.settings
+            : parsed;
+        const nextSettings = updateAgySettings(sanitizeAgySettings(cfgObj), true);
+        if ((parsed.lang === 'ru' || parsed.lang === 'en') && typeof applyLanguageMode === 'function') {
+            applyLanguageMode(parsed.lang, true);
+        }
+        return { ok: true, settings: nextSettings };
+    } catch (e) {
+        return { ok: false, error: (e && e.message) || 'Ошибка разбора JSON' };
+    }
+}
+
 if (typeof window !== 'undefined') {
     window.__antigravity_ru_settings = {
         get: getAgySettings,
         update: (patch) => updateAgySettings(patch, true),
-        reset: () => updateAgySettings(AGY_DEFAULT_SETTINGS, true)
+        reset: () => updateAgySettings(AGY_DEFAULT_SETTINGS, true),
+        exportJson: exportAgySettingsJson,
+        importJson: importAgySettingsJson
     };
 }

@@ -1,6 +1,6 @@
 {
   "name": "antigravity-ru",
-  "version": "1.2.2",
+  "version": "1.3.0",
   "description": "Чистый, безопасный и минималистичный локальный русификатор интерфейса и нативных меню Google AntiGravity (Windows, macOS, Linux)",
   "keywords": [
     "antigravity",
@@ -34,6 +34,7 @@
     "launch": "node launch.cjs",
     "unpatch": "node patcher.cjs --unpatch",
     "status": "node patcher.cjs --status",
+    "doctor": "node patcher.cjs --doctor",
     "test": "node test.cjs"
   },
   "dependencies": {

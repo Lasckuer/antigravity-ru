@@ -16,6 +16,7 @@
  *   node patcher.cjs --build-only  Only build dist/app.asar.patched without modifying resources/app.asar
  *   node patcher.cjs --unpatch     Restore factory app.asar.bak
  *   node patcher.cjs --status      Show detected IDE path, version, backup and patch status
+ *   node patcher.cjs --doctor      Run offline installation, backup, permissions & bundle diagnostics
  */
 
 const crypto = require('crypto');
@@ -686,16 +687,93 @@ function resignMacAppPreserveEntitlements(appBundle) {
     ], { stdio: 'inherit' });
 }
 
+const TESTED_HOST_RANGE = 'v2.33+';
+
+function readOwnVersion() {
+    try {
+        const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+        return (pkg && pkg.version) || 'unknown';
+    } catch {
+        return 'unknown';
+    }
+}
+
 function showStatus(paths) {
     const exists = fs.existsSync(paths.asarPath);
     const bakExists = fs.existsSync(paths.bakPath);
     const curVer = exists ? readAsarPkgVersion(paths.asarPath) : null;
     const bakVer = bakExists ? readAsarPkgVersion(paths.bakPath) : null;
-    console.log('AntiGravity RU Status:');
+    const embeddedHash = exists ? getEmbeddedBundleHash(paths.asarPath) : null;
+    const localHash = fs.existsSync(BUNDLE_FILE) ? fileSha256(BUNDLE_FILE) : null;
+    const bundleSync = !exists ? 'n/a' : (!embeddedHash ? 'unpatched' : (localHash && embeddedHash === localHash ? 'up-to-date' : 'outdated'));
+    console.log(`AntiGravity RU v${readOwnVersion()} Status (tested AntiGravity ${TESTED_HOST_RANGE}):`);
     console.log(`  App path:     ${paths.appBundle}`);
     console.log(`  app.asar:     ${exists ? `found (v${curVer || 'unknown'}, patched=${isAsarPatched(paths.asarPath)})` : 'NOT FOUND'}`);
     console.log(`  app.asar.bak: ${bakExists ? `found (v${bakVer || 'unknown'}, patched=${isAsarPatched(paths.bakPath)})` : 'none'}`);
+    console.log(`  Bundle sync:  ${bundleSync}`);
     console.log(`  IDE running:  ${isAntigravityRunning(paths.appBundle)}`);
+}
+
+function runDoctor(paths = resolveAppPaths(), { silent = false } = {}) {
+    const checks = [];
+    const add = (level, name, detail) => checks.push({ level, name, detail });
+
+    const nodeMajor = parseInt(String(process.versions.node || '0').split('.')[0], 10);
+    add(nodeMajor >= 18 ? 'OK' : 'FAIL', 'Node.js', `v${process.versions.node} (required >= 18)`);
+
+    const hasAsar = !!(asar && typeof asar.extractAll === 'function');
+    add(hasAsar ? 'OK' : 'FAIL', '@electron/asar', hasAsar ? 'loaded' : 'missing');
+
+    const exists = fs.existsSync(paths.asarPath);
+    const curVer = exists ? readAsarPkgVersion(paths.asarPath) : null;
+    add(exists ? 'OK' : 'FAIL', 'AntiGravity app.asar', exists ? `${paths.asarPath} (v${curVer || 'unknown'})` : `NOT FOUND at ${paths.asarPath}`);
+
+    if (exists) {
+        try {
+            fs.accessSync(path.dirname(paths.asarPath), fs.constants.W_OK);
+            add('OK', 'Resources directory writable', path.dirname(paths.asarPath));
+        } catch {
+            add('FAIL', 'Resources directory writable', `No write permission for ${path.dirname(paths.asarPath)}`);
+        }
+
+        const bakExists = fs.existsSync(paths.bakPath);
+        if (!bakExists) {
+            add('WARN', 'Factory backup (app.asar.bak)', 'Not created yet (will be created on first patch)');
+        } else if (isAsarPatched(paths.bakPath)) {
+            add('FAIL', 'Factory backup (app.asar.bak)', 'Backup appears to be patched!');
+        } else {
+            const bakVer = readAsarPkgVersion(paths.bakPath);
+            add('OK', 'Factory backup (app.asar.bak)', `clean factory copy (v${bakVer || 'unknown'})`);
+        }
+
+        const localBundleExists = fs.existsSync(BUNDLE_FILE);
+        const embeddedHash = getEmbeddedBundleHash(paths.asarPath);
+        if (!localBundleExists) {
+            add('WARN', 'Localization bundle', 'dist/ru-localization.js not built yet (run npm run build)');
+        } else {
+            const localHash = fileSha256(BUNDLE_FILE);
+            if (!embeddedHash) {
+                add('WARN', 'Patch status', 'AntiGravity is currently unpatched (run npm run patch)');
+            } else if (embeddedHash === localHash) {
+                add('OK', 'Patch status', `up-to-date (sha256=${localHash.slice(0, 12)})`);
+            } else {
+                add('WARN', 'Patch status', `outdated (IDE=${embeddedHash.slice(0, 12)}, local=${localHash.slice(0, 12)}) — run npm run patch`);
+            }
+        }
+
+        const running = isAntigravityRunning(paths.appBundle);
+        add(running ? 'WARN' : 'OK', 'IDE process', running ? 'AntiGravity is running (close before patching)' : 'closed (safe to patch)');
+    }
+
+    const ok = checks.every((c) => c.level !== 'FAIL');
+    if (!silent) {
+        console.log(`AntiGravity RU v${readOwnVersion()} Doctor (tested AntiGravity ${TESTED_HOST_RANGE}):`);
+        for (const c of checks) {
+            console.log(`  [${c.level.padEnd(4)}] ${c.name}: ${c.detail}`);
+        }
+        console.log(ok ? '[doctor] All critical checks passed.' : '[doctor] One or more critical checks failed.');
+    }
+    return { ok, checks };
 }
 
 function runUnpatch(paths) {
@@ -844,10 +922,15 @@ async function ensurePatched(paths = resolveAppPaths()) {
 
 async function main() {
     if (process.argv.includes('--help') || process.argv.includes('-h')) {
-        console.log('Usage: node patcher.cjs [--ensure | --build-only | --unpatch | --status | --help]');
+        console.log('Usage: node patcher.cjs [--ensure | --build-only | --unpatch | --status | --doctor | --help]');
         return;
     }
     const paths = resolveAppPaths();
+    if (process.argv.includes('--doctor')) {
+        const res = runDoctor(paths);
+        if (!res.ok) process.exitCode = 1;
+        return;
+    }
     if (process.argv.includes('--status')) {
         showStatus(paths);
         return;
@@ -876,5 +959,6 @@ module.exports = {
     extractAsarWithUnpacked,
     ensurePatched,
     runPatch,
-    runUnpatch
+    runUnpatch,
+    runDoctor
 };

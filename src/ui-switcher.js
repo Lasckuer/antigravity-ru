@@ -1,5 +1,19 @@
 // Compact RU / EN pill + quick settings popover + Alt+Shift+L hotkey (zero layout thrashing, zero innerHTML XSS)
 
+function broadcastLangToSubframes(lang) {
+    if (typeof document === 'undefined' || !document.querySelectorAll) return;
+    try {
+        const frames = document.querySelectorAll('iframe');
+        for (let i = 0; i < frames.length; i++) {
+            try {
+                if (frames[i] && frames[i].contentWindow) {
+                    frames[i].contentWindow.postMessage({ type: 'ANTIGRAVITY_RU_LANG_SYNC', lang }, '*');
+                }
+            } catch {}
+        }
+    } catch {}
+}
+
 function applyLanguageMode(nextLang, persist) {
     const lang = persist ? setSavedLanguage(nextLang) : (currentUiLang = (nextLang === 'en' ? 'en' : 'ru'));
 
@@ -11,6 +25,10 @@ function applyLanguageMode(nextLang, persist) {
             translateTree(document.body);
             startObserving();
         }
+    }
+
+    if (persist) {
+        broadcastLangToSubframes(lang);
     }
 
     updateLangSwitcherPill();
@@ -243,6 +261,16 @@ function mountLangSwitcherUi() {
             if (target && target.closest && target.closest('#antigravity-ru-panel, #antigravity-ru-switcher-wrap')) return;
             closeSettingsPanel();
         }, true);
+
+        window.addEventListener('message', (ev) => {
+            if (!ev || !ev.data || ev.data.type !== 'ANTIGRAVITY_RU_LANG_SYNC') return;
+            // Accept language sync strictly from parent/top window (never from untrusted child iframes)
+            if (ev.source !== window.parent && ev.source !== window.top) return;
+            const next = ev.data.lang;
+            if ((next === 'ru' || next === 'en') && next !== getSavedLanguage()) {
+                applyLanguageMode(next, false);
+            }
+        });
 
         window.addEventListener('storage', (ev) => {
             if (!ev) return;

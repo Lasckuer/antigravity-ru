@@ -3208,6 +3208,7 @@ function restoreOriginalTree() {
         elements.forEach(el => {
             const directTextNodes = Array.from(el.childNodes).filter(n => n.nodeType === Node.TEXT_NODE);
             const origNodesJson = el.getAttribute('data-original-nodes');
+            let restoredFromNodes = false;
             if (origNodesJson) {
                 try {
                     const origNodes = JSON.parse(origNodesJson);
@@ -3215,9 +3216,11 @@ function restoreOriginalTree() {
                         directTextNodes.forEach((n, idx) => {
                             n.nodeValue = origNodes[idx];
                         });
+                        restoredFromNodes = true;
                     }
                 } catch (e) {}
-            } else {
+            }
+            if (!restoredFromNodes) {
                 const originalText = el.getAttribute('data-original-text');
                 if (originalText) {
                     if (directTextNodes.length === 2 && directTextNodes[0].nodeValue === directTextNodes[1].nodeValue) {

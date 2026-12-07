@@ -8,6 +8,14 @@
 
 ---
 
+## [1.1.1] — 2026-12-07
+
+### Исправлено
+- **Очистка следов старого `antigravity-features-v2` в `patcher.cjs`:** патчер теперь автоматически вырезает устаревшие инъекции (`ANTIGRAVITY HTTP HOT-RELOAD IPC PATCH`, `ANTIGRAVITY CDP PORT PATCH`, `ANTIGRAVITY TRAY CLICK PATCH`, `ANTIGRAVITY MACOS UPDATER HOOK`) из `dist/main.js`, `dist/tray.js` и `dist/updater.js` при миграции поверх ранее пропатченного `app.asar`.
+- **Надёжность переключения `RU ↔ EN`:** исправлен фоллбэк в `restoreOriginalTree()` при расхождении количества текстовых узлов и добавлена безопасная синхронизация языка с `plugin://`-субфреймами (`ev.source === window.parent || ev.source === window.top`).
+
+---
+
 ## [1.1.0] — 2026-12-07
 
 ### Добавлено

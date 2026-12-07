@@ -423,10 +423,11 @@ ${END_INJECT_MARKER}
         validatedFiles.push(utilsPath);
     }
 
-    // 3. dist/tray.js — Russian agent count tooltip
+    // 3. dist/tray.js — strip legacy tray patch + apply Russian agent count tooltip
     const trayPath = path.join(tempDir, 'dist', 'tray.js');
     if (fs.existsSync(trayPath)) {
         let code = fs.readFileSync(trayPath, 'utf8');
+        code = code.replace(/\s*\/\/ ANTIGRAVITY TRAY CLICK PATCH(?: V2)?[\s\S]*?tray\.on\('double-click',\s*handleTrayClick\);/g, '');
         code = code.replace(
             /\(count > 0 \? `\$\{count\}` : 'No'\) \+\s*' agent' \+\s*\(count === 1 \? '' : 's'\) \+\s*' running'/,
             `(count > 0 ? (count + (count % 10 === 1 && count % 100 !== 11 ? ' активный агент' : (count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 10 || count % 100 >= 20) ? ' активных агента' : ' активных агентов'))) : 'Нет запущенных агентов')`
@@ -435,10 +436,12 @@ ${END_INJECT_MARKER}
         validatedFiles.push(trayPath);
     }
 
-    // 4. dist/main.js — Russian native tray/quit/WSL/startup dialogs ONLY
+    // 4. dist/main.js — strip legacy antigravity-features-v2 IPC/CDP hooks + Russian native dialogs ONLY
     const mainPath = path.join(tempDir, 'dist', 'main.js');
     if (fs.existsSync(mainPath)) {
         let code = fs.readFileSync(mainPath, 'utf8');
+        code = code.replace(/\s*\/\/ BEGIN ANTIGRAVITY HTTP HOT-RELOAD IPC PATCH[\s\S]*?\/\/ END ANTIGRAVITY HTTP HOT-RELOAD IPC PATCH\s*/g, '\n');
+        code = code.replace(/\/\/ ANTIGRAVITY CDP PORT PATCH\s*if\s*\(!electron_1\.app\.commandLine\.hasSwitch\('remote-debugging-port'\)\)\s*\{\s*electron_1\.app\.commandLine\.appendSwitch\('remote-debugging-port',\s*'9222'\);\s*\}\s*/g, '');
         code = code.replace(/label:\s*['"]No agents running['"],/g, "label: 'Нет запущенных агентов',");
         code = code.replace(/label:\s*`Open \${electron_1\.app\.getName\(\)}`,/g, "label: `Открыть ${electron_1.app.getName()}`,");
         code = code.replace(/label:\s*['"]Quit['"],/g, "label: 'Выход',");
@@ -457,10 +460,14 @@ ${END_INJECT_MARKER}
         validatedFiles.push(mainPath);
     }
 
-    // 5. dist/updater.js — Russian update menu/dialog strings ONLY
+    // 5. dist/updater.js — strip legacy macOS updater hook + Russian update menu/dialog strings ONLY
     const updaterPath = path.join(tempDir, 'dist', 'updater.js');
     if (fs.existsSync(updaterPath)) {
         let code = fs.readFileSync(updaterPath, 'utf8');
+        code = code.replace(/\s*\/\/ BEGIN ANTIGRAVITY MACOS UPDATER HOOK[\s\S]*?\/\/ END ANTIGRAVITY MACOS UPDATER HOOK\s*/g, '\n');
+        code = code.replace(/\s*if \(process\.platform === 'darwin'\) __agMacInitHook\(\);/g, '');
+        code = code.replace(/\s*if \(process\.platform === 'darwin'\) __agMacSetPending\(info(?:,\s*true)?\);/g, '');
+        code = code.replace(/\s*if \(process\.platform === 'darwin' && __agMacHandleSigError\(err\)\) return;/g, '');
         code = code.replace(/title:\s*['"]Check for Updates['"],/g, "title: 'Проверка обновлений',");
         code = code.replace(/message:\s*['"]No updates available['"],/g, "message: 'Нет доступных обновлений',");
         code = code.replace(/buttons:\s*\[['"]OK['"]\],/g, "buttons: ['ОК'],");

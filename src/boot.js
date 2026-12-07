@@ -1,0 +1,33 @@
+// Minimal bootstrap: wait for document.body, mount switcher & dev collector, translate once, and observe DOM.
+(function bootRussianLocalization() {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    if (window.__antigravity_ru_booted) return;
+    window.__antigravity_ru_booted = true;
+
+    const start = () => {
+        if (!document.body) return false;
+        if (typeof mountLangSwitcherUi === 'function') mountLangSwitcherUi();
+        if (typeof mountDevCollector === 'function') mountDevCollector();
+        if (!isEnglishMode()) {
+            translateTree(document.body);
+            startObserving();
+        }
+        return true;
+    };
+
+    if (start()) return;
+
+    const onReady = () => {
+        if (start()) {
+            document.removeEventListener('DOMContentLoaded', onReady);
+        }
+    };
+    document.addEventListener('DOMContentLoaded', onReady);
+
+    const waitTimer = setInterval(() => {
+        if (start()) {
+            clearInterval(waitTimer);
+            document.removeEventListener('DOMContentLoaded', onReady);
+        }
+    }, 100);
+})();

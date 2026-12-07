@@ -1,0 +1,141 @@
+<div align="center">
+
+# 🇷🇺 AntiGravity RU
+
+**Чистый, лёгкий и безопасный локальный русификатор для Google AntiGravity**  
+*(Windows · macOS · Linux)*
+
+[![Release](https://img.shields.io/github/v/release/Lasckuer/antigravity-ru?style=flat-square&color=blue)](https://github.com/Lasckuer/antigravity-ru/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/Lasckuer/antigravity-ru/ci.yml?style=flat-square&label=tests)](https://github.com/Lasckuer/antigravity-ru/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](./LICENSE)
+[![Zero Telemetry](https://img.shields.io/badge/network-0%20requests-brightgreen?style=flat-square)](#-принципы-безопасности)
+
+</div>
+
+---
+
+## ✨ Возможности
+
+- **Полный русский интерфейс** — 8 950+ переведённых строк UI и плагинов, динамические regex-правила с русскими склонениями, перевод `plugin://`-фреймов, нативных меню, контекстных меню и диалогов Electron.
+- **Мгновенный переключатель `RU` / `EN`** — компактная капсула в правом нижнем углу и горячая клавиша **`Alt+Shift+L`**. Переключает интерфейс и контекстные меню без перезагрузки IDE.
+- **Умный запуск после обновлений IDE** — `npm run launch` (или тихий Windows-скрипт `launch.vbs` без окна консоли) сверяет SHA-256 встроенного бандла: если AntiGravity обновился, патч автоматически пересобирается и накатывается за пару секунд перед запуском.
+- **Режим сбора непереведённых строк (dev-режим)** — полностью выключен по умолчанию (0 накладных расходов). Включается по **`Alt+Shift+U`**, собирает новые английские строки из UI и копирует готовый JSON-шаблон в буфер обмена.
+- **Безопасный откат** — перед первым патчем сохраняется проверенная заводская копия `app.asar.bak`, которую можно вернуть одной командой `npm run unpatch`.
+- **Линтер словарей и автотесты** — `npm test` проверяет отсутствие дублей и конфликтов в словарях/регулярках, сборку, переключение `RU ↔ EN`, dev-коллектор и распаковку `app.asar.bak` с `app.asar.unpacked`.
+
+---
+
+## 🔒 Принципы безопасности
+
+В отличие от перегруженных комбайнов, **AntiGravity RU** не содержит ничего лишнего:
+- ❌ **Нет** локального HTTP-сервера и открытых портов (`127.0.0.1:*`)
+- ❌ **Нет** сетевых запросов, телеметрии и скрытых автообновлений с `eval` / `new Function`
+- ❌ **Нет** IPC-бэкдоров для удалённого выполнения JS и отладочных портов CDP
+- ✅ Единственная зависимость — [`@electron/asar`](https://www.npmjs.com/package/@electron/asar)
+- ✅ Атомарная замена `app.asar`, проверка синтаксиса всех изменённых файлов через V8 `vm.Script` до упаковки и сохранение `app.asar.unpacked`
+
+---
+
+## 🚀 Быстрый старт
+
+### Требования
+- **Node.js 18+**
+- Установленный **Google AntiGravity**
+
+### Установка и применение
+
+```bash
+git clone https://github.com/Lasckuer/antigravity-ru.git
+cd antigravity-ru
+npm install
+npm test
+```
+
+1. **Проверь, что AntiGravity найден:**
+   ```bash
+   npm run status
+   ```
+2. **Закрой AntiGravity** и примени русификацию:
+   ```bash
+   npm run patch
+   ```
+3. **Запускай IDE через умный лаунчер** (автоматически обновит патч, если AntiGravity обновится):
+   ```bash
+   npm run launch
+   ```
+   > **Совет для Windows:** создай ярлык на `launch.vbs` на рабочем столе — он тихо (без чёрного окна консоли) проверяет актуальность русификатора и запускает AntiGravity.
+
+4. **Вернуть оригинальный английский AntiGravity** (IDE должна быть закрыта):
+   ```bash
+   npm run unpatch
+   ```
+
+> Если AntiGravity установлен в нестандартную папку, укажи переменную окружения `AG_APP_DIR` (Windows/Linux) или `AG_APP_BUNDLE` (macOS).
+
+---
+
+## ⌨️ Горячие клавиши
+
+| Сочетание | Действие |
+| :--- | :--- |
+| **`Alt+Shift+L`** | Мгновенно переключить язык интерфейса **`RU` ↔ `EN`** |
+| **`Alt+Shift+U`** | Включить / выключить dev-режим сбора непереведённых строк |
+
+---
+
+## 📜 Все команды
+
+| Команда | Описание |
+| :--- | :--- |
+| `npm run build` | Собрать `dist/ru-localization.js` из `src/*.js` с проверкой синтаксиса |
+| `npm run lint` | Проверить словари и regex-правила на дубли, пересечения и пустые значения |
+| `npm run lint:fix` | Автоматически очистить найденные дубли |
+| `npm test` | Полный прогон линтера, сборки и автотестов |
+| `npm run status` | Показать путь к AntiGravity, версию, статус бэкапа и патча |
+| `npm run patch` | Собрать и применить русификацию к `resources/app.asar` |
+| `npm run patch:ensure` | Быстро проверить актуальность патча и обновить только при необходимости |
+| `npm run patch:build-only` | Только собрать `dist/app.asar.patched` без записи в IDE |
+| `npm run launch` | Проверить/обновить патч и запустить AntiGravity |
+| `npm run unpatch` | Восстановить заводской `app.asar.bak` |
+
+---
+
+## 📁 Структура проекта
+
+```text
+antigravity-ru/
+├── src/
+│   ├── core.js           # Ядро перевода, защита прототипа (Object.create(null)), кэш regex
+│   ├── dict-ui.js        # Словарь интерфейса AntiGravity (5 030 ключей)
+│   ├── dict-plugins.js   # Словарь плагинов и навыков (3 924 ключа)
+│   ├── step-engine.js    # Русские склонения, расписания и грамматика шагов агента
+│   ├── regex-rules.js    # Динамические regex-правила перевода
+│   ├── dom-engine.js     # DOM-переводчик и MutationObserver
+│   ├── ui-switcher.js    # Капсула RU/EN и хоткей Alt+Shift+L
+│   ├── dev-collector.js  # Опциональный сборщик новых строк (Alt+Shift+U)
+│   └── boot.js           # Точка входа
+├── build.cjs             # Zero-dep сборщик dist/ru-localization.js
+├── lint-dict.cjs         # Линтер и дедупликатор словарей/регулярок
+├── patcher.cjs           # Безопасный патчер и откат app.asar
+├── launch.cjs            # Умный лаунчер IDE с автопроверкой патча
+├── launch.vbs            # Тихий запуск launch.cjs на Windows (без окна консоли)
+└── test.cjs              # Автотесты
+```
+
+---
+
+## 🙏 Благодарности и источник перевода
+
+Основа русской локализации взята из открытого проекта [**antigravity-features-v2**](https://github.com/WiseYaroslav28/antigravity-features-v2) автора [**WiseYaroslav28**](https://github.com/WiseYaroslav28) (лицензия **MIT**).
+
+Что было взято за основу из оригинального репозитория:
+- **Русские словари интерфейса и плагинов** (`dict-ui.js`, `dict-plugins.js`) — очищены от дублей и пересечений.
+- **Движок динамических правил и грамматики** (`regex-rules.js`, `step-engine.js`) — очищены от дублей и сторонних строк.
+- **DOM-движок локализации** (`dom-engine.js`) — переработан и ускорен (кэширование regex для атрибутов, проверка атрибутов до `shouldIgnore`, исправление багов прототипа и `restoreOriginalTree`).
+- **Набор русских строк для нативных меню и диалогов Electron** (`menu.js`, `ipcHandlers.js`, `main.js`, `tray.js`, `updater.js`, `wsl.js`, `remote/*.js` и др.) — перенесён в новый минималистичный и безопасный `patcher.cjs`.
+
+---
+
+## 📄 Лицензия
+
+Проект распространяется под лицензией **MIT** — подробности в файле [LICENSE](./LICENSE).

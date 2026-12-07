@@ -1,0 +1,42 @@
+{
+  "name": "antigravity-ru",
+  "version": "1.0.0",
+  "description": "Чистый, безопасный и минималистичный локальный русификатор интерфейса и нативных меню Google AntiGravity (Windows, macOS, Linux)",
+  "keywords": [
+    "antigravity",
+    "google-antigravity",
+    "antigravity-ide",
+    "antigravity-ru",
+    "russian",
+    "localization",
+    "i18n",
+    "rusifikator",
+    "electron",
+    "electron-patcher"
+  ],
+  "homepage": "https://github.com/Lasckuer/antigravity-ru#readme",
+  "bugs": {
+    "url": "https://github.com/Lasckuer/antigravity-ru/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Lasckuer/antigravity-ru.git"
+  },
+  "author": "Lasckuer",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.cjs",
+    "lint": "node lint-dict.cjs",
+    "lint:fix": "node lint-dict.cjs --fix",
+    "patch": "node build.cjs && node patcher.cjs",
+    "patch:ensure": "node patcher.cjs --ensure",
+    "patch:build-only": "node build.cjs && node patcher.cjs --build-only",
+    "launch": "node launch.cjs",
+    "unpatch": "node patcher.cjs --unpatch",
+    "status": "node patcher.cjs --status",
+    "test": "node test.cjs"
+  },
+  "dependencies": {
+    "@electron/asar": "^4.3.0"
+  }
+}

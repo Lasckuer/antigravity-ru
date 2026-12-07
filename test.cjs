@@ -1,0 +1,242 @@
+#!/usr/bin/env node
+'use strict';
+
+/**
+ * Self-contained test suite for antigravity-ru (zero external test runner required).
+ */
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const { build, OUT_FILE } = require('./build.cjs');
+const { run: runDictLint } = require('./lint-dict.cjs');
+
+let passed = 0;
+function test(name, fn) {
+    fn();
+    passed++;
+    console.log(`  PASS  ${name}`);
+}
+
+console.log('[test] Checking dictionaries & regex rules...');
+test('lint-dict passes with 0 duplicates, 0 overlaps, 0 duplicate regexes', () => {
+    const res = runDictLint(false);
+    assert.strictEqual(res.ok, true, res.errors.join('; '));
+});
+
+console.log('[test] Building dist/ru-localization.js...');
+build();
+const bundleCode = fs.readFileSync(OUT_FILE, 'utf8');
+
+function createSandboxWindow(initialLang) {
+    const store = new Map();
+    if (initialLang) store.set('antigravity_ru_lang', initialLang);
+
+    const elementsById = new Map();
+    const makeEl = (tag) => ({
+        tagName: String(tag || 'DIV').toUpperCase(),
+        nodeType: 1,
+        id: '',
+        type: '',
+        textContent: '',
+        title: '',
+        style: {},
+        childNodes: [],
+        attrs: new Map(),
+        setAttribute(k, v) { this.attrs.set(k, String(v)); },
+        getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; },
+        hasAttribute(k) { return this.attrs.has(k); },
+        removeAttribute(k) { this.attrs.delete(k); },
+        closest() { return null; },
+        addEventListener() {},
+        appendChild(child) {
+            this.childNodes.push(child);
+            if (child && child.id) elementsById.set(child.id, child);
+            return child;
+        },
+        remove() {
+            if (this.id) elementsById.delete(this.id);
+        }
+    });
+
+    const head = makeEl('HEAD');
+    const body = makeEl('BODY');
+    const listeners = new Map();
+
+    const sandbox = {
+        window: null,
+        self: null,
+        top: null,
+        localStorage: {
+            getItem: (k) => (store.has(k) ? store.get(k) : null),
+            setItem: (k, v) => { store.set(k, String(v)); },
+            removeItem: (k) => { store.delete(k); }
+        },
+        document: {
+            head,
+            body,
+            documentElement: head,
+            createElement: makeEl,
+            getElementById: (id) => elementsById.get(id) || null,
+            querySelectorAll: () => [],
+            createTreeWalker: () => ({ nextNode: () => null }),
+            addEventListener() {},
+            removeEventListener() {}
+        },
+        MutationObserver: class {
+            observe() {}
+            disconnect() {}
+            takeRecords() { return []; }
+        },
+        Node: { ELEMENT_NODE: 1, TEXT_NODE: 3 },
+        NodeFilter: { SHOW_TEXT: 4 },
+        addEventListener(type, fn) {
+            if (!listeners.has(type)) listeners.set(type, []);
+            listeners.get(type).push(fn);
+        },
+        removeEventListener() {},
+        setInterval: () => 1,
+        clearInterval: () => {},
+        setTimeout,
+        clearTimeout,
+        console,
+        __store: store,
+        __elementsById: elementsById
+    };
+    sandbox.window = sandbox;
+    sandbox.self = sandbox;
+    sandbox.top = sandbox;
+    sandbox.window.location = { protocol: 'http:', pathname: '/', search: '' };
+    vm.createContext(sandbox);
+    vm.runInContext(bundleCode, sandbox, { filename: 'ru-localization.js' });
+    return sandbox;
+}
+
+const win = createSandboxWindow();
+const tr = win.__antigravity_translate_string;
+
+test('exports __antigravity_translate_string and RU/EN switcher API', () => {
+    assert.strictEqual(typeof tr, 'function');
+    assert.strictEqual(typeof win.__antigravity_get_lang, 'function');
+    assert.strictEqual(typeof win.__antigravity_set_lang, 'function');
+    assert.strictEqual(typeof win.__antigravity_toggle_lang, 'function');
+    assert.strictEqual(win.__antigravity_get_lang(), 'ru');
+});
+
+test('translates exact UI dictionary entries', () => {
+    assert.strictEqual(tr('Stop'), 'Остановить');
+    assert.strictEqual(tr('Background Task'), 'Фоновая задача');
+    assert.strictEqual(tr('Needs Attention'), 'Требует внимания');
+});
+
+test('translates regex/dynamic entries with Russian pluralization', () => {
+    assert.strictEqual(tr('Card 2 of 5'), 'Карточка 2 из 5');
+    assert.strictEqual(tr('board (1 message)'), 'доска (1 сообщение)');
+    assert.strictEqual(tr('board (2 messages)'), 'доска (2 сообщения)');
+    assert.strictEqual(tr('board (5 messages)'), 'доска (5 сообщений)');
+});
+
+test('does NOT corrupt prototype properties like "Constructor" or "__proto__"', () => {
+    assert.strictEqual(tr('Constructor'), 'Constructor');
+    assert.strictEqual(tr('__proto__'), '__proto__');
+    assert.strictEqual(tr('toString'), 'toString');
+    assert.strictEqual(tr('valueOf'), 'valueOf');
+});
+
+test('RU <-> EN switcher toggles mode, persists to localStorage, and updates pill', () => {
+    const pill = win.__elementsById.get('antigravity-ru-switcher');
+    assert.ok(pill, 'switcher pill should be mounted');
+    assert.strictEqual(pill.textContent, 'RU');
+
+    win.__antigravity_toggle_lang();
+    assert.strictEqual(win.__antigravity_get_lang(), 'en');
+    assert.strictEqual(win.__store.get('antigravity_ru_lang'), 'en');
+    assert.strictEqual(pill.textContent, 'EN');
+    assert.strictEqual(tr('Stop'), 'Stop');
+
+    win.__antigravity_toggle_lang();
+    assert.strictEqual(win.__antigravity_get_lang(), 'ru');
+    assert.strictEqual(win.__store.get('antigravity_ru_lang'), 'ru');
+    assert.strictEqual(pill.textContent, 'RU');
+    assert.strictEqual(tr('Stop'), 'Остановить');
+});
+
+test('opt-in dev collector is OFF by default and exports clean JSON when enabled', () => {
+    const col = win.__antigravity_ru_collector;
+    assert.ok(col, 'collector API should exist');
+    assert.strictEqual(col.isEnabled(), false);
+    assert.strictEqual(win.__elementsById.has('antigravity-ru-collector'), false);
+
+    col.enable();
+    assert.strictEqual(col.isEnabled(), true);
+    assert.strictEqual(win.__elementsById.has('antigravity-ru-collector'), true);
+
+    // Trigger candidate collection via a mock text node
+    const parent = win.document.createElement('BUTTON');
+    const textNode = { nodeType: 3, nodeValue: 'Quantum Flux Capacitor', parentElement: parent };
+    win.document.createTreeWalker = () => {
+        let done = false;
+        return { nextNode: () => (done ? null : ((done = true), textNode)) };
+    };
+    col.enable();
+    const parsed = JSON.parse(col.toJson());
+    assert.strictEqual(parsed['quantum flux capacitor'], '');
+
+    col.clear();
+    assert.strictEqual(col.getEntries().length, 0);
+    col.disable();
+    assert.strictEqual(col.isEnabled(), false);
+    assert.strictEqual(win.__elementsById.has('antigravity-ru-collector'), false);
+});
+
+test('bundle contains zero network/MCP/HTTP/eval backdoors or personal paths', () => {
+    assert.strictEqual(bundleCode.includes('127.0.0.1:39228'), false);
+    assert.strictEqual(bundleCode.includes('raw.githubusercontent.com'), false);
+    assert.strictEqual(bundleCode.includes('(0, eval)'), false);
+    assert.strictEqual(bundleCode.includes('new Function('), false);
+    assert.strictEqual(bundleCode.includes('C:\\\\Antigravity projects'), false);
+    assert.strictEqual(bundleCode.includes('passwall'), false);
+});
+
+test('all CLI scripts have valid JS syntax', () => {
+    for (const script of ['build.cjs', 'lint-dict.cjs', 'patcher.cjs', 'launch.cjs']) {
+        const code = fs.readFileSync(path.join(__dirname, script), 'utf8');
+        new vm.Script(code, { filename: script });
+    }
+});
+
+async function runAsyncTests() {
+    const asar = require('@electron/asar');
+    const { extractAsarWithUnpacked } = require('./patcher.cjs');
+    const tmpBase = path.join(__dirname, `temp_test_bak_${process.pid}`);
+    const srcTree = path.join(tmpBase, 'src_tree');
+    const resDir = path.join(tmpBase, 'resources');
+    const outTree = path.join(tmpBase, 'out_tree');
+    try {
+        fs.mkdirSync(path.join(srcTree, 'node_modules', 'demo'), { recursive: true });
+        fs.mkdirSync(resDir, { recursive: true });
+        fs.writeFileSync(path.join(srcTree, 'package.json'), '{"version":"1.0.0"}', 'utf8');
+        fs.writeFileSync(path.join(srcTree, 'node_modules', 'demo', 'SKILL.md'), 'hello unpacked', 'utf8');
+
+        const asarFile = path.join(resDir, 'app.asar');
+        const bakFile = path.join(resDir, 'app.asar.bak');
+        await asar.createPackageWithOptions(srcTree, asarFile, { unpackDir: 'node_modules/demo' });
+        fs.copyFileSync(asarFile, bakFile);
+        assert.strictEqual(fs.existsSync(bakFile + '.unpacked'), false);
+        assert.strictEqual(fs.existsSync(asarFile + '.unpacked'), true);
+
+        extractAsarWithUnpacked(bakFile, asarFile + '.unpacked', outTree);
+        assert.strictEqual(fs.readFileSync(path.join(outTree, 'node_modules', 'demo', 'SKILL.md'), 'utf8'), 'hello unpacked');
+        assert.strictEqual(fs.existsSync(path.join(asarFile + '.unpacked', 'node_modules', 'demo', 'SKILL.md')), true);
+        passed++;
+        console.log('  PASS  extractAsarWithUnpacked extracts app.asar.bak using live app.asar.unpacked without harming target');
+    } finally {
+        if (fs.existsSync(tmpBase)) fs.rmSync(tmpBase, { recursive: true, force: true });
+    }
+    console.log(`\n[test] All ${passed} tests passed!`);
+}
+
+runAsyncTests().catch((err) => {
+    console.error('[test] Failed:', err);
+    process.exit(1);
+});

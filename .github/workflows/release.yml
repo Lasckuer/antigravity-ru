@@ -1,0 +1,72 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate, build & test
+        run: npm test
+
+      - name: Verify tag matches package.json version
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          PKG_VER="v$(node -p "require('./package.json').version")"
+          if [ "$TAG_NAME" != "$PKG_VER" ]; then
+            echo "Tag $TAG_NAME does not match package.json ($PKG_VER)"
+            exit 1
+          fi
+
+      - name: Generate SHA256SUMS
+        run: |
+          cp dist/ru-localization.js ru-localization.js
+          sha256sum ru-localization.js patcher.cjs build.cjs launch.cjs > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          cat > release_notes.md <<'EOF'
+          ## 🇷🇺 AntiGravity RU v1.0.0 — Первый релиз
+
+          Чистый, безопасный и минималистичный локальный русификатор для **Google AntiGravity** (Windows / macOS / Linux).
+
+          ### Что включено
+          - **Полная русская локализация UI и нативных меню:** 5 030 ключей UI + 3 924 ключа плагинов (вычищены все дубли и пересечения), динамические regex-правила со склонениями, перевод `plugin://`-фреймов и нативных диалогов Electron.
+          - **Мгновенный переключатель `RU` / `EN`:** компактная капсула в правом нижнем углу и хоткей `Alt+Shift+L` (переключает интерфейс и контекстные меню без перезагрузки).
+          - **Опциональный dev-сборщик непереведённых строк:** включается по `Alt+Shift+U` и копирует готовый JSON-шаблон в буфер обмена (выключен по умолчанию).
+          - **Умный лаунчер (`npm run launch` / `launch.vbs`):** проверяет SHA-256 и автоматически обновляет патч при обновлении AntiGravity.
+          - **Безопасность и надёжность:** ноль сетевых запросов, ноль открытых портов, атомарная замена `app.asar`, проверка синтаксиса через V8 `vm.Script`, сохранение `app.asar.unpacked` и проверенный откат через `npm run unpatch`.
+
+          ### Благодарность
+          Основа русского перевода (словари, regex-правила, DOM-движок и переводы нативных меню) взята из проекта [WiseYaroslav28/antigravity-features-v2](https://github.com/WiseYaroslav28/antigravity-features-v2) (лицензия MIT).
+          EOF
+
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" ru-localization.js SHA256SUMS.txt --clobber
+          else
+            gh release create "$TAG_NAME" ru-localization.js SHA256SUMS.txt \
+              --title "AntiGravity RU $TAG_NAME" \
+              --notes-file release_notes.md
+          fi

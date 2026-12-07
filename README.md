@@ -48,7 +48,7 @@ irm https://github.com/Lasckuer/antigravity-ru/releases/latest/download/install.
 curl -fsSL https://github.com/Lasckuer/antigravity-ru/releases/latest/download/install.sh | bash
 ```
 
-*(Можно указать конкретную версию: `install.ps1 -Tag v1.4.0` или `install.sh --tag v1.4.0`. На Windows патчер автоматически подключает тихий запуск к существующему ярлыку `Antigravity` в меню Пуск без создания лишних иконок на рабочем столе.)*
+*(Можно указать конкретную версию: `install.ps1 -Tag v1.5.0` или `install.sh --tag v1.5.0`. На Windows патчер автоматически подключает тихий запуск к существующему ярлыку `Antigravity` в меню Пуск без создания лишних иконок на рабочем столе.)*
 
 ---
 

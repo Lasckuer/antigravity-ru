@@ -138,6 +138,16 @@ test('exports __antigravity_translate_string and RU/EN switcher API', () => {
     assert.strictEqual(win.__antigravity_get_lang(), 'ru');
 });
 
+test('displays current package.json version inside settings panel header', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
+    const verEl = win.__elementsById.get('agy-ru-version');
+    const gearEl = win.__elementsById.get('antigravity-ru-gear');
+    assert.strictEqual(win.__antigravity_ru_version, pkg.version);
+    assert.ok(verEl, 'version badge #agy-ru-version should be mounted in settings panel');
+    assert.strictEqual(verEl.textContent, `v${pkg.version}`);
+    assert.ok(gearEl && gearEl.title.includes(`v${pkg.version}`), 'gear tooltip should include version');
+});
+
 test('translates exact UI dictionary entries', () => {
     assert.strictEqual(tr('Stop'), 'Остановить');
     assert.strictEqual(tr('Background Task'), 'Фоновая задача');

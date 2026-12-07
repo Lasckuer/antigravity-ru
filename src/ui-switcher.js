@@ -112,9 +112,21 @@ function buildSettingsPanel() {
 
     const header = document.createElement('div');
     header.className = 'agy-p-header';
+    const titleWrap = document.createElement('div');
+    titleWrap.className = 'agy-p-title-wrap';
     const title = document.createElement('span');
     title.className = 'agy-p-title';
     title.textContent = 'AntiGravity RU';
+    titleWrap.appendChild(title);
+    const ver = typeof AGY_RU_VERSION === 'string' && AGY_RU_VERSION ? AGY_RU_VERSION : '';
+    if (ver) {
+        const verBadge = document.createElement('span');
+        verBadge.id = 'agy-ru-version';
+        verBadge.className = 'agy-p-ver';
+        verBadge.textContent = 'v' + ver;
+        verBadge.title = 'Версия AntiGravity RU';
+        titleWrap.appendChild(verBadge);
+    }
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
     closeBtn.className = 'agy-p-close';
@@ -125,7 +137,7 @@ function buildSettingsPanel() {
         ev.stopPropagation();
         closeSettingsPanel();
     });
-    header.appendChild(title);
+    header.appendChild(titleWrap);
     header.appendChild(closeBtn);
     panel.appendChild(header);
 
@@ -287,6 +299,7 @@ function mountLangSwitcherUi() {
 
         window.__antigravity_set_lang = (lang) => applyLanguageMode(lang, true);
         window.__antigravity_toggle_lang = toggleLanguageMode;
+        window.__antigravity_ru_version = typeof AGY_RU_VERSION === 'string' ? AGY_RU_VERSION : '';
     }
 
     // Render compact floating pill + popover only in the top window
@@ -375,10 +388,25 @@ function mountLangSwitcherUi() {
     padding-bottom: 6px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
+#antigravity-ru-panel .agy-p-title-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
 #antigravity-ru-panel .agy-p-title {
     font-weight: 700;
     font-size: 12px;
     letter-spacing: 0.02em;
+}
+#antigravity-ru-panel .agy-p-ver {
+    font-size: 10px;
+    font-weight: 600;
+    color: #9aa0a6;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
+    padding: 1px 6px;
+    line-height: 1.4;
 }
 #antigravity-ru-panel .agy-p-close {
     border: none;
@@ -499,7 +527,8 @@ function mountLangSwitcherUi() {
         gear.id = 'antigravity-ru-gear';
         gear.type = 'button';
         gear.textContent = '⚙';
-        gear.title = 'Настройки AntiGravity RU';
+        const verSuffix = typeof AGY_RU_VERSION === 'string' && AGY_RU_VERSION ? ` (v${AGY_RU_VERSION})` : '';
+        gear.title = `Настройки AntiGravity RU${verSuffix}`;
         gear.addEventListener('click', (ev) => {
             ev.preventDefault();
             ev.stopPropagation();

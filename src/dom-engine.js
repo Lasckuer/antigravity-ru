@@ -4,6 +4,7 @@ window.__antigravity_translate_string = function(str) {
     const norm = str.replace(/[\s\u00a0\xa0\u2007\u202f\r\n\t]+/g, ' ').trim();
     if (!norm) return str;
     const lower = norm.toLowerCase();
+    if (typeof isDevRussianKeptTerm === 'function' && isDevRussianKeptTerm(lower)) return str;
     const dictHit = lookupDictValue(translationDictionary, lower);
     if (dictHit) return dictHit;
     const regHit = matchRegexTranslation(norm);
@@ -1124,7 +1125,7 @@ function shouldIgnore(node) {
     const isSpecialUiText = isMatchSpecial(textVal) || isMatchSpecial(ariaVal) || isMatchSpecial(titleVal) || isMatchSpecial(tooltipVal) || isMatchSpecial(placeholderVal);
 
     if (checkEl && typeof checkEl.closest === 'function') {
-        if (checkEl.closest('#antigravity-ru-switcher, #antigravity-ru-collector, script, style, [contenteditable="true"], code, pre, .code-block, .code-line, .line-content, .notebook-code-input, .notebook-code-outputs, [data-testid="background-task-command"], span.token, .view-lines, .view-line, .margin-view-overlays, .minimap, .xterm, .terminal-container')) {
+        if (checkEl.closest('#antigravity-ru-switcher-wrap, #antigravity-ru-switcher, #antigravity-ru-panel, #antigravity-ru-collector, #antigravity-ru-secret-banner, script, style, [contenteditable="true"], code, pre, .code-block, .code-line, .line-content, .notebook-code-input, .notebook-code-outputs, [data-testid="background-task-command"], span.token, .view-lines, .view-line, .margin-view-overlays, .minimap, .xterm, .terminal-container')) {
             return true;
         }
         // Защита терминальных команд внутри карточек run-command / terminal-card (не затрагивая кнопки и тултипы)
@@ -2459,7 +2460,7 @@ function translateTextNode(node) {
         if (node.nodeType !== Node.TEXT_NODE) return;
         const pElFast = node.parentElement;
         if (pElFast && typeof pElFast.closest === 'function') {
-            if (pElFast.closest('#antigravity-ru-switcher, #antigravity-ru-collector, script, style, [contenteditable="true"], code, pre, .code-block, .code-line, .line-content, .notebook-code-input, .notebook-code-outputs, [data-testid="background-task-command"], span.token, .view-lines, .view-line, .margin-view-overlays, .minimap, .xterm, .terminal-container')) {
+            if (pElFast.closest('#antigravity-ru-switcher-wrap, #antigravity-ru-switcher, #antigravity-ru-panel, #antigravity-ru-collector, #antigravity-ru-secret-banner, script, style, [contenteditable="true"], code, pre, .code-block, .code-line, .line-content, .notebook-code-input, .notebook-code-outputs, [data-testid="background-task-command"], span.token, .view-lines, .view-line, .margin-view-overlays, .minimap, .xterm, .terminal-container')) {
                 return;
             }
             if (

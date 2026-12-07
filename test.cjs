@@ -146,6 +146,8 @@ test('does NOT corrupt prototype properties like "Constructor" or "__proto__"', 
 test('RU <-> EN switcher toggles mode, persists to localStorage, and updates pill', () => {
     const pill = win.__elementsById.get('antigravity-ru-switcher');
     assert.ok(pill, 'switcher pill should be mounted');
+    assert.ok(win.__elementsById.get('antigravity-ru-gear'), 'settings gear should be mounted');
+    assert.ok(win.__elementsById.get('antigravity-ru-panel'), 'settings panel should be mounted');
     assert.strictEqual(pill.textContent, 'RU');
 
     win.__antigravity_toggle_lang();
@@ -159,6 +161,64 @@ test('RU <-> EN switcher toggles mode, persists to localStorage, and updates pil
     assert.strictEqual(win.__store.get('antigravity_ru_lang'), 'ru');
     assert.strictEqual(pill.textContent, 'RU');
     assert.strictEqual(tr('Stop'), 'Остановить');
+});
+
+test('Dev-Russian preset keeps Git/IDE terms in English while translating normal UI', () => {
+    const pill = win.__elementsById.get('antigravity-ru-switcher');
+    win.__antigravity_ru_settings.update({ devRussian: true });
+    assert.strictEqual(pill.textContent, 'RU·dev');
+    assert.strictEqual(tr('Commit'), 'Commit');
+    assert.strictEqual(tr('Push'), 'Push');
+    assert.strictEqual(tr('Branch'), 'Branch');
+    assert.strictEqual(tr('Workspace'), 'Workspace');
+    assert.strictEqual(tr('Stop'), 'Остановить');
+    assert.strictEqual(tr('Background Task'), 'Фоновая задача');
+
+    win.__antigravity_ru_settings.update({ devRussian: false });
+    assert.strictEqual(pill.textContent, 'RU');
+});
+
+test('Zen UI settings inject and remove pure-CSS rules cleanly', () => {
+    win.__antigravity_ru_settings.update({ chatWidth: 'wide', hideUpgradeBanner: true });
+    const zenStyle = win.__elementsById.get('antigravity-ru-zen-style');
+    assert.ok(zenStyle, 'zen style tag should be injected');
+    assert.ok(zenStyle.textContent.includes('1040px'));
+    assert.ok(zenStyle.textContent.includes('upgrade-banner'));
+
+    win.__antigravity_ru_settings.update({ chatWidth: 'default', hideUpgradeBanner: false });
+    assert.strictEqual(win.__elementsById.has('antigravity-ru-zen-style'), false);
+});
+
+test('Secret Guard detects and redacts leaked keys/tokens with zero false positives', () => {
+    const sec = win.__antigravity_ru_secrets;
+    assert.ok(sec, 'secret guard API should exist');
+
+    assert.strictEqual(sec.scan('Обычный текст и const x = 42; console.log("ok")').length, 0);
+
+    const sample = [
+        'google=AIzaSyA1234567890abcdefghij1234567890ab',
+        'gh=ghp_1234567890abcdefghijklmnopqrstuvwxyzABCD',
+        'openai=sk-proj-1234567890abcdefghijklmnop',
+        'aws=AKIAIOSFODNN7EXAMPLE',
+        'db=postgres://admin:SuperSecretPass@db.example.com:5432/app',
+        'auth=Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.signature1234567890abcdef'
+    ].join('\n');
+
+    const hits = sec.scan(sample);
+    const ids = new Set(hits.map((h) => h.id));
+    assert.ok(ids.has('google_api_key'));
+    assert.ok(ids.has('github_token'));
+    assert.ok(ids.has('ai_provider_key'));
+    assert.ok(ids.has('aws_access_key'));
+    assert.ok(ids.has('url_credentials'));
+    assert.ok(ids.has('jwt'));
+
+    const redacted = sec.redact(sample);
+    assert.strictEqual(redacted.includes('AIzaSyA1234567890'), false);
+    assert.strictEqual(redacted.includes('ghp_1234567890'), false);
+    assert.strictEqual(redacted.includes('SuperSecretPass'), false);
+    assert.ok(redacted.includes('postgres://admin:[REDACTED:URL_PASSWORD]@db.example.com:5432/app'));
+    assert.strictEqual(sec.scan(redacted).length, 0);
 });
 
 test('opt-in dev collector is OFF by default and exports clean JSON when enabled', () => {

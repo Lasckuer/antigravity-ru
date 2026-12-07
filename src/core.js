@@ -67,6 +67,9 @@ function pluralizeRu(count, one, two, five) {
 
 function lookupDictValue(dict, lowerKey) {
     if (!dict || !lowerKey) return null;
+    if (typeof isDevRussianKeptTerm === 'function' && isDevRussianKeptTerm(lowerKey)) {
+        return null;
+    }
     const readOwn = (k) => {
         if (!Object.prototype.hasOwnProperty.call(dict, k)) return null;
         const v = dict[k];
@@ -99,6 +102,9 @@ const regexTranslationCache = new Map();
 
 function matchRegexTranslation(normalized) {
     if (!normalized) return null;
+    if (typeof isDevRussianKeptTerm === 'function' && isDevRussianKeptTerm(normalized.toLowerCase())) {
+        return null;
+    }
     if (regexTranslationCache.has(normalized)) {
         return regexTranslationCache.get(normalized) || null;
     }

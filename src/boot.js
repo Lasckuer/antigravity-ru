@@ -1,4 +1,4 @@
-// Minimal bootstrap: wait for document.body, mount switcher & dev collector, translate once, and observe DOM.
+// Minimal bootstrap: wait for document.body, mount switcher, settings, Secret Guard & dev collector, translate once.
 (function bootRussianLocalization() {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
     if (window.__antigravity_ru_booted) return;
@@ -6,7 +6,9 @@
 
     const start = () => {
         if (!document.body) return false;
+        if (typeof applyZenUiStyles === 'function') applyZenUiStyles();
         if (typeof mountLangSwitcherUi === 'function') mountLangSwitcherUi();
+        if (typeof mountSecretGuard === 'function') mountSecretGuard();
         if (typeof mountDevCollector === 'function') mountDevCollector();
         if (!isEnglishMode()) {
             translateTree(document.body);

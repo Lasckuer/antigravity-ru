@@ -3,7 +3,7 @@
 
 /**
  * Smart 1-click launcher for Google AntiGravity:
- *   1. Quickly checks GitHub Releases (2.5s timeout, SHA256SUMS.txt verified) and auto-updates
+ *   1. Quickly checks GitHub Releases (at most once per 30 min, 2.5s timeout, SHA256SUMS.txt verified)
  *      unless `--no-update` or `AG_NO_AUTO_UPDATE=1` is set (skipped in local `.git` dev checkouts).
  *   2. Ensures Russian localization is built and up to date (auto-repatches if AntiGravity updated).
  *   3. Launches (or restarts) AntiGravity detached and verifies the child process spawned.
@@ -21,6 +21,28 @@ const {
 } = require('./patcher.cjs');
 const { checkAndUpdate } = require('./update.cjs');
 
+const UPDATE_CHECK_FILE = path.join(__dirname, 'dist', 'update-check.json');
+const UPDATE_CHECK_TTL_MS = 30 * 60 * 1000;
+
+function shouldCheckUpdatesNow(stateFile = UPDATE_CHECK_FILE, nowMs = Date.now(), ttlMs = UPDATE_CHECK_TTL_MS) {
+    try {
+        if (!fs.existsSync(stateFile)) return true;
+        const parsed = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+        const lastMs = Number(parsed && parsed.checkedAtMs);
+        if (!Number.isFinite(lastMs)) return true;
+        return (nowMs - lastMs) >= ttlMs;
+    } catch {
+        return true;
+    }
+}
+
+function recordUpdateCheck(stateFile = UPDATE_CHECK_FILE, nowMs = Date.now()) {
+    try {
+        fs.mkdirSync(path.dirname(stateFile), { recursive: true });
+        fs.writeFileSync(stateFile, JSON.stringify({ checkedAtMs: nowMs }) + '\n', 'utf8');
+    } catch {}
+}
+
 async function main() {
     if (process.argv.includes('--help') || process.argv.includes('-h')) {
         console.log('Usage: node launch.cjs [--no-update] [--auto-update] [--restart]');
@@ -33,8 +55,9 @@ async function main() {
     let updatedSelf = false;
     let alreadyRelaunched = false;
 
-    if (!disableAutoUpdate) {
+    if (!disableAutoUpdate && (forceAutoUpdate || shouldCheckUpdatesNow())) {
         try {
+            recordUpdateCheck();
             const res = await checkAndUpdate({
                 timeoutMs: 2500,
                 restart: false,
@@ -90,4 +113,9 @@ if (require.main === module) {
     });
 }
 
-module.exports = { resolveLaunchCommand };
+module.exports = {
+    resolveLaunchCommand,
+    shouldCheckUpdatesNow,
+    recordUpdateCheck,
+    UPDATE_CHECK_TTL_MS
+};

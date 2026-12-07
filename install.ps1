@@ -154,12 +154,15 @@ try {
             throw "npm ci failed with exit code $LASTEXITCODE"
         }
 
-        # 6. Apply patch (automatically closes & relaunches AntiGravity unless -NoRestart or -BuildOnly)
+        # 6. Apply patch (hooks existing Start Menu/Desktop Antigravity shortcuts without creating extra icons)
         $patchArgs = @("patcher.cjs")
         if ($BuildOnly) {
             $patchArgs += "--build-only"
         } elseif (-not $NoRestart) {
             $patchArgs += "--restart"
+        }
+        if ($NoShortcut) {
+            $patchArgs += "--no-shortcut"
         }
         Write-Info "Applying Russian localization patch..."
         & node @patchArgs
@@ -172,38 +175,14 @@ try {
         Pop-Location
     }
 
-    # 7. Create Desktop shortcut to silent launch.vbs
-    if (-not $NoShortcut) {
-        try {
-            $DesktopDir = [Environment]::GetFolderPath("Desktop")
-            $LnkPath    = Join-Path $DesktopDir "AntiGravity (RU).lnk"
-            $VbsPath    = Join-Path $InstallDir "launch.vbs"
-            $AgExe      = Join-Path $env:LOCALAPPDATA "Programs\Antigravity\Antigravity.exe"
-
-            $wsh = New-Object -ComObject WScript.Shell
-            $sc  = $wsh.CreateShortcut($LnkPath)
-            $sc.TargetPath       = "wscript.exe"
-            $sc.Arguments        = "`"$VbsPath`""
-            $sc.WorkingDirectory = $InstallDir
-            $sc.Description      = "Launch Google AntiGravity with automatic AntiGravity RU patch check"
-            if (Test-Path -LiteralPath $AgExe) {
-                $sc.IconLocation = "$AgExe,0"
-            }
-            $sc.Save()
-            Write-Ok "Created Desktop shortcut: $LnkPath"
-        } catch {
-            Write-Warn "Failed to create Desktop shortcut: $($_.Exception.Message)"
-        }
-    }
-
     if ($patchPendingRestart) {
         Write-Warn "Files for AntiGravity RU $ReleaseTag were installed, but app.asar was NOT patched because AntiGravity is still running (check the system tray)."
-        Write-Host "  Close AntiGravity completely, then launch via 'AntiGravity (RU)' shortcut or run: cd `"$InstallDir`"; npm run patch"
+        Write-Host "  Close AntiGravity completely, then launch Antigravity or run: cd `"$InstallDir`"; npm run patch"
     } else {
         Write-Ok "AntiGravity RU $ReleaseTag installed and applied successfully!"
     }
     Write-Host "  Install directory: $InstallDir"
-    Write-Host "  Smart launch:      npm run launch (auto-checks updates + Desktop shortcut 'AntiGravity (RU)')"
+    Write-Host "  Launch IDE:        use your normal Start Menu / Desktop 'Antigravity' shortcut (auto-checks updates)"
     Write-Host "  Manual update:     cd `"$InstallDir`"; npm run update"
     Write-Host "  Restore original:  cd `"$InstallDir`"; npm run unpatch"
 } finally {

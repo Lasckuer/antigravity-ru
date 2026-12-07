@@ -2525,6 +2525,7 @@ function translateTextNode(node) {
         if (isFileName(normalized, node.parentElement)) return;
         
         const lowerText = normalized.toLowerCase();
+        if (typeof isDevRussianKeptTerm === 'function' && isDevRussianKeptTerm(lowerText)) return;
         let translated = null;
 
         // Защита от перевода имён файлов-ссылок вроде [LICENSE](LICENSE) и коротких inline-тегов внутри непереведённого английского абзаца

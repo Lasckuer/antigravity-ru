@@ -13,9 +13,10 @@
  * Usage:
  *   node patcher.cjs               Build and apply Russian localization (requires IDE closed; exits 2 if running)
  *   node patcher.cjs --restart     Close running AntiGravity (incl. tray), apply patch, and relaunch automatically
+ *   node patcher.cjs --no-shortcut Do not modify existing Windows Antigravity shortcuts
  *   node patcher.cjs --ensure      Fast no-op if already up to date; auto-rebuilds & repatches if IDE or src updated
  *   node patcher.cjs --build-only  Only build dist/app.asar.patched without modifying resources/app.asar
- *   node patcher.cjs --unpatch     Restore factory app.asar.bak
+ *   node patcher.cjs --unpatch     Restore factory app.asar.bak and original Windows shortcuts
  *   node patcher.cjs --status      Show detected IDE path, version, backup and patch status
  *   node patcher.cjs --doctor      Run offline installation, backup, permissions & bundle diagnostics
  */
@@ -285,6 +286,100 @@ function launchAntigravityDetached(appBundle) {
             resolve(cmd);
         });
     });
+}
+
+function syncWindowsShortcuts(mode, appBundle) {
+    if (!isWin) return { updated: [], removedLegacy: false };
+    const vbsPath = path.join(ROOT, 'launch.vbs');
+    const agExe = path.join(appBundle, 'Antigravity.exe');
+    if (mode === 'hook' && !fs.existsSync(vbsPath)) {
+        return { updated: [], removedLegacy: false };
+    }
+    if (!fs.existsSync(agExe)) {
+        return { updated: [], removedLegacy: false };
+    }
+
+    const psScript = [
+        '$ErrorActionPreference = "SilentlyContinue"',
+        '$mode = $env:AG_SH_MODE',
+        '$agExe = $env:AG_SH_EXE',
+        '$vbs = $env:AG_SH_VBS',
+        '$root = $env:AG_SH_ROOT',
+        '$appDir = $env:AG_SH_APPDIR',
+        '$wsh = New-Object -ComObject WScript.Shell',
+        '$desktop = [Environment]::GetFolderPath("Desktop")',
+        '$legacyLnk = if ($desktop) { Join-Path $desktop "AntiGravity (RU).lnk" } else { "" }',
+        '$removedLegacy = $false',
+        'if ($legacyLnk -and (Test-Path -LiteralPath $legacyLnk)) {',
+        '  try {',
+        '    $scLeg = $wsh.CreateShortcut($legacyLnk)',
+        '    if ($scLeg.Arguments -like "*launch.vbs*") { Remove-Item -LiteralPath $legacyLnk -Force; $removedLegacy = $true }',
+        '  } catch {}',
+        '}',
+        '$candidates = New-Object System.Collections.Generic.List[string]',
+        'foreach ($dir in @("$env:APPDATA\\Microsoft\\Windows\\Start Menu\\Programs", "$env:ProgramData\\Microsoft\\Windows\\Start Menu\\Programs")) {',
+        '  if ($dir -and (Test-Path -LiteralPath $dir)) {',
+        '    Get-ChildItem -LiteralPath $dir -Filter "*Antigravity*.lnk" -Recurse | ForEach-Object { $candidates.Add($_.FullName) }',
+        '  }',
+        '}',
+        'foreach ($dir in @($desktop, "$env:APPDATA\\Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar")) {',
+        '  if ($dir -and (Test-Path -LiteralPath $dir)) {',
+        '    Get-ChildItem -LiteralPath $dir -Filter "*Antigravity*.lnk" | ForEach-Object { $candidates.Add($_.FullName) }',
+        '  }',
+        '}',
+        '$updated = @()',
+        'foreach ($lnk in ($candidates | Select-Object -Unique)) {',
+        '  if ($lnk -ieq $legacyLnk) { continue }',
+        '  try {',
+        '    $sc = $wsh.CreateShortcut($lnk)',
+        '    $tp = [string]$sc.TargetPath',
+        '    $ar = [string]$sc.Arguments',
+        '    $isAgExe = ($tp -ieq $agExe) -or ($tp -match "Antigravity\\.exe$")',
+        '    $isOurVbs = ($tp -match "wscript\\.exe$") -and ($ar -like "*launch.vbs*")',
+        '    if ($mode -eq "hook" -and ($isAgExe -or $isOurVbs)) {',
+        '      $wantArgs = "`"$vbs`""',
+        '      if (($tp -notmatch "wscript\\.exe$") -or ($ar -ne $wantArgs) -or ($sc.WorkingDirectory -ne $root)) {',
+        '        $sc.TargetPath = "$env:SystemRoot\\System32\\wscript.exe"',
+        '        $sc.Arguments = $wantArgs',
+        '        $sc.WorkingDirectory = $root',
+        '        $sc.IconLocation = "$agExe,0"',
+        '        $sc.Save()',
+        '        $updated += $lnk',
+        '      }',
+        '    } elseif ($mode -eq "restore" -and $isOurVbs) {',
+        '      $sc.TargetPath = $agExe',
+        '      $sc.Arguments = ""',
+        '      $sc.WorkingDirectory = $appDir',
+        '      $sc.IconLocation = "$agExe,0"',
+        '      $sc.Save()',
+        '      $updated += $lnk',
+        '    }',
+        '  } catch {}',
+        '}',
+        'Write-Output (ConvertTo-Json @{ updated = $updated; removedLegacy = $removedLegacy } -Compress)'
+    ].join('\n');
+
+    try {
+        const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psScript], {
+            encoding: 'utf8',
+            windowsHide: true,
+            env: Object.assign({}, process.env, {
+                AG_SH_MODE: mode,
+                AG_SH_EXE: agExe,
+                AG_SH_VBS: vbsPath,
+                AG_SH_ROOT: ROOT,
+                AG_SH_APPDIR: appBundle
+            }),
+            stdio: ['ignore', 'pipe', 'ignore']
+        }).trim();
+        const jsonLine = out.split(/\r?\n/).reverse().find((l) => l.trim().startsWith('{'));
+        if (jsonLine) {
+            const parsed = JSON.parse(jsonLine);
+            const list = Array.isArray(parsed.updated) ? parsed.updated : (parsed.updated ? [parsed.updated] : []);
+            return { updated: list, removedLegacy: Boolean(parsed.removedLegacy) };
+        }
+    } catch {}
+    return { updated: [], removedLegacy: false };
 }
 
 function readAsarPkgVersion(archivePath) {
@@ -908,12 +1003,17 @@ function runUnpatch(paths) {
     }
     atomicReplaceFile(paths.bakPath, paths.asarPath);
     console.log(`[patcher] Restored clean factory backup -> ${paths.asarPath} (v${bakVer || 'unknown'})`);
+    const shRes = syncWindowsShortcuts('restore', paths.appBundle);
+    if (shRes.updated.length > 0) {
+        console.log(`[patcher] Restored original Windows shortcuts (${shRes.updated.length}).`);
+    }
 }
 
 async function runPatch(paths, options = {}) {
     const isBuildOnly = options.buildOnly !== undefined ? options.buildOnly : process.argv.includes('--build-only');
     const isForceLive = options.forceLive !== undefined ? options.forceLive : process.argv.includes('--force-live');
     const isRestart = options.restart !== undefined ? options.restart : process.argv.includes('--restart');
+    const noShortcut = options.noShortcut !== undefined ? options.noShortcut : process.argv.includes('--no-shortcut');
 
     if (!fs.existsSync(paths.asarPath)) {
         throw new Error(`AntiGravity app.asar not found at: ${paths.asarPath}. Set AG_APP_DIR (or AG_APP_BUNDLE on macOS).`);
@@ -1005,6 +1105,16 @@ async function runPatch(paths, options = {}) {
             updatedAt: new Date().toISOString()
         });
 
+        if (isWin && !noShortcut) {
+            const shRes = syncWindowsShortcuts('hook', paths.appBundle);
+            if (shRes.updated.length > 0) {
+                console.log(`[patcher] Hooked existing Antigravity shortcut(s) -> launch.vbs (${shRes.updated.length}).`);
+            }
+            if (shRes.removedLegacy) {
+                console.log('[patcher] Removed legacy Desktop shortcut "AntiGravity (RU).lnk".');
+            }
+        }
+
         let relaunched = false;
         if (isRestart && wasRunning) {
             try {
@@ -1059,7 +1169,7 @@ async function ensurePatched(paths = resolveAppPaths()) {
 
 async function main() {
     if (process.argv.includes('--help') || process.argv.includes('-h')) {
-        console.log('Usage: node patcher.cjs [--restart | --ensure | --build-only | --unpatch | --status | --doctor | --help]');
+        console.log('Usage: node patcher.cjs [--restart | --no-shortcut | --ensure | --build-only | --unpatch | --status | --doctor | --help]');
         return;
     }
     const paths = resolveAppPaths();
@@ -1103,6 +1213,7 @@ module.exports = {
     stopAntigravity,
     resolveLaunchCommand,
     launchAntigravityDetached,
+    syncWindowsShortcuts,
     extractAsarWithUnpacked,
     ensurePatched,
     runPatch,

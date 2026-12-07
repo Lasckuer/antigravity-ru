@@ -193,6 +193,52 @@ test('displays current package.json version inside settings panel header', () =>
     assert.ok(gearEl && gearEl.title.includes(`v${pkg.version}`), 'gear tooltip should include version');
 });
 
+test('tabbed settings panel switches tabs (click + arrow keys), hides inactive panes, and supports Reset', () => {
+    const panelApi = win.__antigravity_ru_panel;
+    assert.ok(panelApi, 'panel API should be exported');
+    assert.strictEqual(panelApi.getTab(), 'lang');
+
+    const tabLang = win.__elementsById.get('agy-ru-tab-lang');
+    const tabAppear = win.__elementsById.get('agy-ru-tab-appearance');
+    const tabChat = win.__elementsById.get('agy-ru-tab-chat');
+    const paneLang = win.__elementsById.get('agy-ru-pane-lang');
+    const paneAppear = win.__elementsById.get('agy-ru-pane-appearance');
+    const paneChat = win.__elementsById.get('agy-ru-pane-chat');
+
+    assert.strictEqual(tabLang.getAttribute('aria-selected'), 'true');
+    assert.strictEqual(paneLang.hasAttribute('hidden'), false);
+    assert.strictEqual(paneAppear.hasAttribute('hidden'), true);
+    assert.strictEqual(paneChat.hasAttribute('hidden'), true);
+
+    // Click second tab
+    tabAppear.click();
+    assert.strictEqual(panelApi.getTab(), 'appearance');
+    assert.strictEqual(tabAppear.getAttribute('aria-selected'), 'true');
+    assert.strictEqual(tabLang.getAttribute('aria-selected'), 'false');
+    assert.strictEqual(paneAppear.hasAttribute('hidden'), false);
+    assert.strictEqual(paneLang.hasAttribute('hidden'), true);
+
+    // ArrowRight keyboard navigation from appearance -> chat
+    const keyHandlers = tabAppear._listeners.get('keydown') || [];
+    keyHandlers.forEach((fn) => fn({ key: 'ArrowRight', preventDefault() {}, stopPropagation() {} }));
+    assert.strictEqual(panelApi.getTab(), 'chat');
+    assert.strictEqual(tabChat.getAttribute('aria-selected'), 'true');
+    assert.strictEqual(paneChat.hasAttribute('hidden'), false);
+    assert.strictEqual(paneAppear.hasAttribute('hidden'), true);
+
+    // Reset button restores default settings
+    win.__antigravity_ru_settings.update({ devRussian: true, chatWidth: 'full', chatFontScale: '120', codeLigatures: false });
+    const resetBtn = win.__elementsById.get('agy-ru-reset-cfg');
+    assert.ok(resetBtn, 'reset button should be mounted');
+    resetBtn.click();
+    assert.strictEqual(win.__antigravity_ru_settings.get().devRussian, false);
+    assert.strictEqual(win.__antigravity_ru_settings.get().chatWidth, 'default');
+    assert.strictEqual(win.__antigravity_ru_settings.get().chatFontScale, '100');
+    assert.strictEqual(win.__antigravity_ru_settings.get().codeLigatures, true);
+
+    panelApi.setTab('lang');
+});
+
 test('translates exact UI dictionary entries', () => {
     assert.strictEqual(tr('Stop'), 'Остановить');
     assert.strictEqual(tr('Background Task'), 'Фоновая задача');
@@ -243,6 +289,12 @@ test('Dev-Russian preset keeps Git/IDE terms in English while translating normal
     assert.strictEqual(tr('Workspace'), 'Workspace');
     assert.strictEqual(tr('Stop'), 'Остановить');
     assert.strictEqual(tr('Background Task'), 'Фоновая задача');
+
+    // DOM-level check: translateTextNode must also preserve Dev-Russian terms
+    const chip = win.document.createElement('SPAN');
+    const commitNode = { nodeType: 3, nodeValue: 'Commit', parentElement: chip };
+    win.__antigravity_ru_engine.translateTextNode(commitNode);
+    assert.strictEqual(commitNode.nodeValue, 'Commit');
 
     win.__antigravity_ru_settings.update({ devRussian: false });
     assert.strictEqual(pill.textContent, 'RU');
@@ -617,6 +669,10 @@ test('verified installers exist, enforce SHA256SUMS.txt, support auto-restart & 
         assert.strictEqual(content.includes('raw.githubusercontent.com'), false, `${file} must not pull raw main`);
     }
     const ps1Buf = fs.readFileSync(path.join(__dirname, 'install.ps1'));
+    const ps1Str = ps1Buf.toString('utf8');
+    assert.strictEqual(ps1Str.includes('AntiGravity (RU).lnk'), false, 'install.ps1 must not create a duplicate Desktop shortcut');
+    assert.ok(ps1Str.includes('--no-shortcut'), 'install.ps1 must forward -NoShortcut to patcher.cjs');
+    assert.strictEqual(typeof require('./patcher.cjs').syncWindowsShortcuts, 'function', 'patcher.cjs must export syncWindowsShortcuts');
     assert.strictEqual(
         ps1Buf[0] === 0xEF && ps1Buf[1] === 0xBB && ps1Buf[2] === 0xBF,
         false,
@@ -648,6 +704,22 @@ test('update.cjs SemVer comparison, SHA256SUMS parsing, strict HTTPS host allowl
     assert.strictEqual(upd.isAllowedDownloadUrl('http://github.com/Lasckuer/antigravity-ru'), false, 'HTTP must be blocked');
     assert.strictEqual(upd.isAllowedDownloadUrl('https://evil.example.com/SHA256SUMS.txt'), false, 'non-GitHub host must be blocked');
     assert.strictEqual(upd.isAllowedDownloadUrl('https://raw.githubusercontent.com/Lasckuer/antigravity-ru/main/install.ps1'), false, 'raw mutable main must be blocked');
+});
+
+test('launch.cjs throttles auto-update checks (30 min TTL) and launch.vbs falls back to Antigravity.exe', () => {
+    const launcher = require('./launch.cjs');
+    const tmpCheck = path.join(__dirname, `temp_check_${process.pid}.json`);
+    try {
+        assert.strictEqual(launcher.shouldCheckUpdatesNow(tmpCheck, 100000), true);
+        launcher.recordUpdateCheck(tmpCheck, 100000);
+        assert.strictEqual(launcher.shouldCheckUpdatesNow(tmpCheck, 100000 + 60000), false, 'within 30 min should skip check');
+        assert.strictEqual(launcher.shouldCheckUpdatesNow(tmpCheck, 100000 + launcher.UPDATE_CHECK_TTL_MS), true, 'after 30 min should re-check');
+    } finally {
+        if (fs.existsSync(tmpCheck)) fs.unlinkSync(tmpCheck);
+    }
+    const vbs = fs.readFileSync(path.join(__dirname, 'launch.vbs'), 'utf8');
+    assert.ok(vbs.includes('On Error Resume Next'), 'launch.vbs must handle missing node gracefully');
+    assert.ok(vbs.includes('Antigravity.exe'), 'launch.vbs must fall back directly to Antigravity.exe');
 });
 
 test('all CLI scripts have valid JS syntax', () => {

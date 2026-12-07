@@ -1,18 +1,25 @@
 {
   "name": "antigravity-ru",
   "version": "1.4.0",
-  "description": "Чистый, безопасный и минималистичный локальный русификатор интерфейса и нативных меню Google AntiGravity (Windows, macOS, Linux)",
+  "description": "Русификатор и UX-инструменты для Google AntiGravity 2.0 (Win/macOS/Linux): Dev-русский, Секрет-щит, 0 телеметрии | Russian localization & Secret Guard",
   "keywords": [
     "antigravity",
+    "antigravity-2",
     "google-antigravity",
     "antigravity-ide",
     "antigravity-ru",
     "russian",
+    "russifier",
     "localization",
     "i18n",
+    "l10n",
     "rusifikator",
+    "secret-guard",
+    "ai-ide",
     "electron",
-    "electron-patcher"
+    "electron-patcher",
+    "macos",
+    "linux"
   ],
   "homepage": "https://github.com/Lasckuer/antigravity-ru#readme",
   "bugs": {

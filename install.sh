@@ -10,6 +10,7 @@ set -euo pipefail
 REPO="Lasckuer/antigravity-ru"
 TAG="latest"
 BUILD_ONLY=0
+NO_RESTART=0
 
 resolve_target_home() {
     if [[ -n "${SUDO_USER:-}" && "${SUDO_USER}" != "root" ]]; then
@@ -49,8 +50,12 @@ while [[ $# -gt 0 ]]; do
             BUILD_ONLY=1
             shift
             ;;
+        --no-restart)
+            NO_RESTART=1
+            shift
+            ;;
         -h|--help)
-            echo "Usage: install.sh [--tag vX.Y.Z] [--dir PATH] [--build-only]"
+            echo "Usage: install.sh [--tag vX.Y.Z] [--dir PATH] [--no-restart] [--build-only]"
             exit 0
             ;;
         *)
@@ -166,15 +171,26 @@ verify_entry "ru-localization.js" "${SOURCE_ROOT}/dist/ru-localization.js"
 verify_entry "patcher.cjs"        "${SOURCE_ROOT}/patcher.cjs"
 verify_entry "build.cjs"          "${SOURCE_ROOT}/build.cjs"
 verify_entry "launch.cjs"         "${SOURCE_ROOT}/launch.cjs"
+if [[ -f "${SOURCE_ROOT}/update.cjs" ]] && grep -qE '[[:space:]]\*?update\.cjs$' "$SUMS_FILE"; then
+    verify_entry "update.cjs"     "${SOURCE_ROOT}/update.cjs"
+fi
 
 echo "[antigravity-ru] Installing verified files to ${INSTALL_DIR}..."
 run_as_user mkdir -p "$INSTALL_DIR"
+CUSTOM_DICT_BAK=""
+if [[ -f "${INSTALL_DIR}/src/custom-dict.json" ]]; then
+    CUSTOM_DICT_BAK="${STAGE_DIR}/custom-dict.json.bak"
+    cp "${INSTALL_DIR}/src/custom-dict.json" "$CUSTOM_DICT_BAK"
+fi
 for item in "$SOURCE_ROOT"/* "$SOURCE_ROOT"/.[!.]*; do
     [[ -e "$item" ]] || continue
     base="$(basename "$item")"
     rm -rf "${INSTALL_DIR:?}/${base}"
     run_as_user cp -R "$item" "${INSTALL_DIR}/${base}"
 done
+if [[ -n "$CUSTOM_DICT_BAK" && -f "$CUSTOM_DICT_BAK" ]]; then
+    run_as_user cp "$CUSTOM_DICT_BAK" "${INSTALL_DIR}/src/custom-dict.json"
+fi
 
 echo "[antigravity-ru] Installing pinned dependency (@electron/asar)..."
 run_as_user bash -c 'cd "$1" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund' _ "$INSTALL_DIR"
@@ -182,11 +198,21 @@ run_as_user bash -c 'cd "$1" && npm ci --omit=dev --ignore-scripts --no-audit --
 PATCH_ARGS=("${INSTALL_DIR}/patcher.cjs")
 if [[ "$BUILD_ONLY" -eq 1 ]]; then
     PATCH_ARGS+=("--build-only")
+elif [[ "$NO_RESTART" -eq 0 ]]; then
+    PATCH_ARGS+=("--restart")
 fi
 
 echo "[antigravity-ru] Applying Russian localization..."
-node "${PATCH_ARGS[@]}"
-
-echo "[antigravity-ru] Done! Installed AntiGravity RU ${TAG} in ${INSTALL_DIR}"
-echo "  Launch with auto-repatch: cd \"${INSTALL_DIR}\" && npm run launch"
+PATCH_RC=0
+node "${PATCH_ARGS[@]}" || PATCH_RC=$?
+if [[ "$PATCH_RC" -eq 2 ]]; then
+    echo "[antigravity-ru] WARNING: Files for ${TAG} were installed, but app.asar was NOT patched because AntiGravity is still running."
+    echo "  Close AntiGravity completely, then run: cd \"${INSTALL_DIR}\" && npm run patch"
+elif [[ "$PATCH_RC" -ne 0 ]]; then
+    exit "$PATCH_RC"
+else
+    echo "[antigravity-ru] Done! Installed and applied AntiGravity RU ${TAG} in ${INSTALL_DIR}"
+fi
+echo "  Launch with auto-update:  cd \"${INSTALL_DIR}\" && npm run launch"
+echo "  Manual update & restart:  cd \"${INSTALL_DIR}\" && npm run update"
 echo "  Restore original IDE:     cd \"${INSTALL_DIR}\" && npm run unpatch"

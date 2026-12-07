@@ -607,11 +607,13 @@ test('settings & language persist across IDE restarts with new random localhost 
     );
 });
 
-test('verified installers exist, enforce SHA256SUMS.txt, and never pull mutable main branch', () => {
+test('verified installers exist, enforce SHA256SUMS.txt, support auto-restart & exit code 2, and never pull mutable main branch', () => {
     for (const file of ['install.ps1', 'install.sh']) {
         const content = fs.readFileSync(path.join(__dirname, file), 'utf8');
         assert.ok(content.includes('SHA256SUMS.txt'), `${file} must verify SHA256SUMS.txt`);
         assert.ok(content.includes('npm ci --omit=dev --ignore-scripts'), `${file} must use pinned npm ci --ignore-scripts`);
+        assert.ok(content.includes('--restart'), `${file} must support automatic IDE restart`);
+        assert.ok(content.includes('custom-dict.json'), `${file} must preserve user src/custom-dict.json`);
         assert.strictEqual(content.includes('raw.githubusercontent.com'), false, `${file} must not pull raw main`);
     }
     const ps1Buf = fs.readFileSync(path.join(__dirname, 'install.ps1'));
@@ -625,8 +627,31 @@ test('verified installers exist, enforce SHA256SUMS.txt, and never pull mutable 
     }
 });
 
+test('update.cjs SemVer comparison, SHA256SUMS parsing, strict HTTPS host allowlist & dev-repo guard', () => {
+    const upd = require('./update.cjs');
+    assert.strictEqual(upd.compareSemVer('v1.4.0', '1.3.0'), 1);
+    assert.strictEqual(upd.compareSemVer('v1.3.0', '1.3.0'), 0);
+    assert.strictEqual(upd.compareSemVer('v1.2.9', '1.3.0'), -1);
+    assert.strictEqual(upd.compareSemVer('v2.0.0', 'v1.99.99'), 1);
+
+    const parsed = upd.parseSha256Sums([
+        'a'.repeat(64) + '  ru-localization.js',
+        'B'.repeat(64) + ' *patcher.cjs',
+        'malformed line'
+    ].join('\n'));
+    assert.strictEqual(parsed['ru-localization.js'], 'a'.repeat(64));
+    assert.strictEqual(parsed['patcher.cjs'], 'b'.repeat(64));
+    assert.strictEqual(Object.keys(parsed).length, 2);
+
+    assert.strictEqual(upd.isAllowedDownloadUrl('https://github.com/Lasckuer/antigravity-ru/releases/download/v1.4.0/SHA256SUMS.txt'), true);
+    assert.strictEqual(upd.isAllowedDownloadUrl('https://objects.githubusercontent.com/some/blob'), true);
+    assert.strictEqual(upd.isAllowedDownloadUrl('http://github.com/Lasckuer/antigravity-ru'), false, 'HTTP must be blocked');
+    assert.strictEqual(upd.isAllowedDownloadUrl('https://evil.example.com/SHA256SUMS.txt'), false, 'non-GitHub host must be blocked');
+    assert.strictEqual(upd.isAllowedDownloadUrl('https://raw.githubusercontent.com/Lasckuer/antigravity-ru/main/install.ps1'), false, 'raw mutable main must be blocked');
+});
+
 test('all CLI scripts have valid JS syntax', () => {
-    for (const script of ['build.cjs', 'lint-dict.cjs', 'patcher.cjs', 'launch.cjs']) {
+    for (const script of ['build.cjs', 'lint-dict.cjs', 'patcher.cjs', 'launch.cjs', 'update.cjs']) {
         const code = fs.readFileSync(path.join(__dirname, script), 'utf8');
         new vm.Script(code, { filename: script });
     }

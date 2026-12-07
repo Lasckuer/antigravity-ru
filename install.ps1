@@ -14,6 +14,7 @@ param(
     [string]$Tag = "latest",
     [string]$InstallDir = (Join-Path $env:USERPROFILE ".antigravity-ru"),
     [switch]$NoShortcut,
+    [switch]$NoRestart,
     [switch]$BuildOnly
 )
 
@@ -100,6 +101,9 @@ try {
         @{ Key = "build.cjs";          Path = (Join-Path $SourceRoot "build.cjs") },
         @{ Key = "launch.cjs";         Path = (Join-Path $SourceRoot "launch.cjs") }
     )
+    if ($ExpectedHashes.ContainsKey("update.cjs") -and (Test-Path -LiteralPath (Join-Path $SourceRoot "update.cjs"))) {
+        $FilesToVerify += @{ Key = "update.cjs"; Path = (Join-Path $SourceRoot "update.cjs") }
+    }
 
     Write-Info "Verifying SHA-256 checksums against SHA256SUMS.txt..."
     foreach ($item in $FilesToVerify) {
@@ -119,9 +123,14 @@ try {
         Write-Ok "  SHA-256 OK: $key"
     }
 
-    # 4. Copy verified release files into $InstallDir
+    # 4. Copy verified release files into $InstallDir (preserving user src/custom-dict.json)
     Write-Info "Installing files into $InstallDir..."
     New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
+    $customDictBackup = $null
+    $customDictFile = Join-Path $InstallDir "src\custom-dict.json"
+    if (Test-Path -LiteralPath $customDictFile) {
+        $customDictBackup = [System.IO.File]::ReadAllBytes($customDictFile)
+    }
     Get-ChildItem -Path $SourceRoot -Force | ForEach-Object {
         $dest = Join-Path $InstallDir $_.Name
         if ($_.PSIsContainer) {
@@ -131,9 +140,13 @@ try {
             Copy-Item -LiteralPath $_.FullName -Destination $dest -Force
         }
     }
+    if ($null -ne $customDictBackup) {
+        [System.IO.File]::WriteAllBytes($customDictFile, $customDictBackup)
+    }
 
     # 5. Install pinned dependencies cleanly (zero postinstall scripts)
     Write-Info "Installing @electron/asar (npm ci --omit=dev --ignore-scripts)..."
+    $patchPendingRestart = $false
     Push-Location $InstallDir
     try {
         & npm ci --omit=dev --ignore-scripts --no-audit --no-fund
@@ -141,12 +154,18 @@ try {
             throw "npm ci failed with exit code $LASTEXITCODE"
         }
 
-        # 6. Apply patch
+        # 6. Apply patch (automatically closes & relaunches AntiGravity unless -NoRestart or -BuildOnly)
         $patchArgs = @("patcher.cjs")
-        if ($BuildOnly) { $patchArgs += "--build-only" }
+        if ($BuildOnly) {
+            $patchArgs += "--build-only"
+        } elseif (-not $NoRestart) {
+            $patchArgs += "--restart"
+        }
         Write-Info "Applying Russian localization patch..."
         & node @patchArgs
-        if ($LASTEXITCODE -ne 0) {
+        if ($LASTEXITCODE -eq 2) {
+            $patchPendingRestart = $true
+        } elseif ($LASTEXITCODE -ne 0) {
             throw "patcher.cjs failed with exit code $LASTEXITCODE"
         }
     } finally {
@@ -177,9 +196,15 @@ try {
         }
     }
 
-    Write-Ok "AntiGravity RU $ReleaseTag installed successfully!"
+    if ($patchPendingRestart) {
+        Write-Warn "Files for AntiGravity RU $ReleaseTag were installed, but app.asar was NOT patched because AntiGravity is still running (check the system tray)."
+        Write-Host "  Close AntiGravity completely, then launch via 'AntiGravity (RU)' shortcut or run: cd `"$InstallDir`"; npm run patch"
+    } else {
+        Write-Ok "AntiGravity RU $ReleaseTag installed and applied successfully!"
+    }
     Write-Host "  Install directory: $InstallDir"
-    Write-Host "  Smart launch:      npm run launch (or Desktop shortcut 'AntiGravity (RU)')"
+    Write-Host "  Smart launch:      npm run launch (auto-checks updates + Desktop shortcut 'AntiGravity (RU)')"
+    Write-Host "  Manual update:     cd `"$InstallDir`"; npm run update"
     Write-Host "  Restore original:  cd `"$InstallDir`"; npm run unpatch"
 } finally {
     if (Test-Path -LiteralPath $StageDir) {

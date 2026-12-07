@@ -3,69 +3,83 @@
 
 /**
  * Smart 1-click launcher for Google AntiGravity:
- *   1. Ensures Russian localization is built and up to date (auto-repatches if AntiGravity updated).
- *   2. Launches AntiGravity detached and verifies the child process actually spawned before exiting.
+ *   1. Quickly checks GitHub Releases (2.5s timeout, SHA256SUMS.txt verified) and auto-updates
+ *      unless `--no-update` or `AG_NO_AUTO_UPDATE=1` is set (skipped in local `.git` dev checkouts).
+ *   2. Ensures Russian localization is built and up to date (auto-repatches if AntiGravity updated).
+ *   3. Launches (or restarts) AntiGravity detached and verifies the child process spawned.
  */
 
 const fs = require('fs');
 const path = require('path');
-const { spawn } = require('child_process');
-const { resolveAppPaths, ensurePatched } = require('./patcher.cjs');
-
-function resolveLaunchCommand(appBundle) {
-    if (process.platform === 'darwin') {
-        if (!fs.existsSync(appBundle)) {
-            throw new Error(`AntiGravity app bundle not found: ${appBundle}`);
-        }
-        return { cmd: 'open', args: ['-a', appBundle] };
-    }
-
-    if (process.platform === 'win32') {
-        const exe = path.join(appBundle, 'Antigravity.exe');
-        if (!fs.existsSync(exe)) {
-            throw new Error(`AntiGravity.exe not found: ${exe}`);
-        }
-        return { cmd: exe, args: [] };
-    }
-
-    const candidates = [
-        path.join(appBundle, 'antigravity'),
-        path.join(appBundle, 'Antigravity'),
-        path.join(appBundle, 'antigravity-ide')
-    ];
-    const bin = candidates.find((p) => fs.existsSync(p));
-    if (!bin) {
-        throw new Error(`AntiGravity binary not found in: ${appBundle}`);
-    }
-    return { cmd: bin, args: [] };
-}
-
-function spawnDetachedChecked(cmd, args) {
-    return new Promise((resolve, reject) => {
-        const child = spawn(cmd, args, {
-            detached: true,
-            stdio: 'ignore',
-            windowsHide: false
-        });
-        child.once('error', (err) => reject(err));
-        child.once('spawn', () => {
-            child.unref();
-            resolve();
-        });
-    });
-}
+const { execFileSync } = require('child_process');
+const {
+    resolveAppPaths,
+    isAntigravityRunning,
+    resolveLaunchCommand,
+    launchAntigravityDetached,
+    ensurePatched
+} = require('./patcher.cjs');
+const { checkAndUpdate } = require('./update.cjs');
 
 async function main() {
-    const paths = resolveAppPaths();
-    try {
-        await ensurePatched(paths);
-    } catch (err) {
-        // Don't block launching AntiGravity if patching fails — report clearly and still launch
-        console.error('[launch] Warning: ensurePatched failed:', err.message);
+    if (process.argv.includes('--help') || process.argv.includes('-h')) {
+        console.log('Usage: node launch.cjs [--no-update] [--auto-update] [--restart]');
+        return;
     }
 
-    const { cmd, args } = resolveLaunchCommand(paths.appBundle);
-    await spawnDetachedChecked(cmd, args);
+    const paths = resolveAppPaths();
+    const disableAutoUpdate = process.argv.includes('--no-update') || process.env.AG_NO_AUTO_UPDATE === '1';
+    const forceAutoUpdate = process.argv.includes('--auto-update');
+    let updatedSelf = false;
+    let alreadyRelaunched = false;
+
+    if (!disableAutoUpdate) {
+        try {
+            const res = await checkAndUpdate({
+                timeoutMs: 2500,
+                restart: false,
+                applyPatch: false,
+                force: forceAutoUpdate
+            });
+            if (res && res.updated) {
+                updatedSelf = true;
+                const wasRunning = isAntigravityRunning(paths.appBundle);
+                const patchArgs = [path.join(__dirname, 'patcher.cjs')];
+                if (wasRunning) patchArgs.push('--restart');
+                execFileSync(process.execPath, patchArgs, {
+                    cwd: __dirname,
+                    windowsHide: true,
+                    stdio: 'inherit'
+                });
+                alreadyRelaunched = wasRunning;
+            }
+        } catch (err) {
+            // Never block launching AntiGravity if offline or GitHub is unreachable
+            console.error('[launch] Auto-update check skipped:', err.message);
+        }
+    }
+
+    if (!updatedSelf) {
+        try {
+            const res = await ensurePatched(paths);
+            if (res && res.action === 'skipped-running' && process.argv.includes('--restart')) {
+                execFileSync(process.execPath, [path.join(__dirname, 'patcher.cjs'), '--restart'], {
+                    cwd: __dirname,
+                    windowsHide: true,
+                    stdio: 'inherit'
+                });
+                alreadyRelaunched = true;
+            }
+        } catch (err) {
+            console.error('[launch] Warning: ensurePatched failed:', err.message);
+        }
+    }
+
+    if (alreadyRelaunched) {
+        return;
+    }
+
+    const cmd = await launchAntigravityDetached(paths.appBundle);
     console.log(`[launch] Started AntiGravity (${cmd})`);
 }
 

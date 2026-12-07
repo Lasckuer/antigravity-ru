@@ -11,7 +11,8 @@
  *   - Safe argv-only process invocation (no shell injection)
  *
  * Usage:
- *   node patcher.cjs               Build and apply Russian localization (requires IDE closed)
+ *   node patcher.cjs               Build and apply Russian localization (requires IDE closed; exits 2 if running)
+ *   node patcher.cjs --restart     Close running AntiGravity (incl. tray), apply patch, and relaunch automatically
  *   node patcher.cjs --ensure      Fast no-op if already up to date; auto-rebuilds & repatches if IDE or src updated
  *   node patcher.cjs --build-only  Only build dist/app.asar.patched without modifying resources/app.asar
  *   node patcher.cjs --unpatch     Restore factory app.asar.bak
@@ -24,9 +25,11 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
-const { execFileSync } = require('child_process');
+const { execFileSync, spawn } = require('child_process');
 const asar = require('@electron/asar');
 const { build: buildBundle, computeSourcesHash } = require('./build.cjs');
+
+const EXIT_IDE_RUNNING = 2;
 
 const isMac = process.platform === 'darwin';
 const isLinux = process.platform === 'linux';
@@ -183,6 +186,107 @@ function isAntigravityRunning(appBundle) {
     }
 }
 
+function sleepMs(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function stopAntigravity(appBundle, { timeoutMs = 8000 } = {}) {
+    if (!isAntigravityRunning(appBundle)) {
+        return { stopped: true, wasRunning: false };
+    }
+
+    console.log('[patcher] Closing AntiGravity gracefully...');
+    const tryExec = (cmd, args) => {
+        try {
+            execFileSync(cmd, args, { windowsHide: true, stdio: 'ignore' });
+        } catch {}
+    };
+
+    if (isWin) {
+        tryExec('taskkill', ['/IM', 'Antigravity.exe']);
+    } else if (isMac) {
+        tryExec('osascript', ['-e', 'tell application "Antigravity" to quit']);
+    } else {
+        tryExec('pkill', ['-TERM', '-f', appBundle]);
+    }
+
+    const halfDeadline = Date.now() + Math.min(3500, Math.floor(timeoutMs / 2));
+    while (Date.now() < halfDeadline) {
+        if (!isAntigravityRunning(appBundle)) {
+            await sleepMs(350);
+            return { stopped: true, wasRunning: true };
+        }
+        await sleepMs(250);
+    }
+
+    // Force-close remaining tray/background processes if still alive
+    if (isAntigravityRunning(appBundle)) {
+        console.log('[patcher] Closing remaining AntiGravity background/tray processes...');
+        if (isWin) {
+            tryExec('taskkill', ['/IM', 'Antigravity.exe', '/T', '/F']);
+        } else if (isMac) {
+            tryExec('pkill', ['-KILL', '-f', path.join(appBundle, 'Contents', 'MacOS', 'Antigravity')]);
+        } else {
+            tryExec('pkill', ['-KILL', '-f', appBundle]);
+        }
+    }
+
+    const finalDeadline = Date.now() + Math.max(2000, timeoutMs - 3500);
+    while (Date.now() < finalDeadline) {
+        if (!isAntigravityRunning(appBundle)) {
+            await sleepMs(400);
+            return { stopped: true, wasRunning: true };
+        }
+        await sleepMs(250);
+    }
+
+    return { stopped: !isAntigravityRunning(appBundle), wasRunning: true };
+}
+
+function resolveLaunchCommand(appBundle) {
+    if (isMac) {
+        if (!fs.existsSync(appBundle)) {
+            throw new Error(`AntiGravity app bundle not found: ${appBundle}`);
+        }
+        return { cmd: 'open', args: ['-a', appBundle] };
+    }
+
+    if (isWin) {
+        const exe = path.join(appBundle, 'Antigravity.exe');
+        if (!fs.existsSync(exe)) {
+            throw new Error(`AntiGravity.exe not found: ${exe}`);
+        }
+        return { cmd: exe, args: [] };
+    }
+
+    const candidates = [
+        path.join(appBundle, 'antigravity'),
+        path.join(appBundle, 'Antigravity'),
+        path.join(appBundle, 'antigravity-ide')
+    ];
+    const bin = candidates.find((p) => fs.existsSync(p));
+    if (!bin) {
+        throw new Error(`AntiGravity binary not found in: ${appBundle}`);
+    }
+    return { cmd: bin, args: [] };
+}
+
+function launchAntigravityDetached(appBundle) {
+    const { cmd, args } = resolveLaunchCommand(appBundle);
+    return new Promise((resolve, reject) => {
+        const child = spawn(cmd, args, {
+            detached: true,
+            stdio: 'ignore',
+            windowsHide: false
+        });
+        child.once('error', (err) => reject(err));
+        child.once('spawn', () => {
+            child.unref();
+            resolve(cmd);
+        });
+    });
+}
+
 function readAsarPkgVersion(archivePath) {
     try {
         const raw = asar.extractFile(archivePath, 'package.json').toString('utf8');
@@ -282,12 +386,23 @@ function extractAsarWithUnpacked(sourceAsar, liveUnpackedDir, destDir) {
 function atomicReplaceFile(srcPath, dstPath) {
     const stagePath = `${dstPath}.staging.${process.pid}.${Date.now()}`;
     fs.copyFileSync(srcPath, stagePath);
-    try {
-        fs.renameSync(stagePath, dstPath);
-    } catch (err) {
-        try { fs.unlinkSync(stagePath); } catch {}
-        throw err;
+    let lastErr = null;
+    for (let attempt = 0; attempt < 6; attempt++) {
+        try {
+            fs.renameSync(stagePath, dstPath);
+            return;
+        } catch (err) {
+            lastErr = err;
+            if ((err && (err.code === 'EBUSY' || err.code === 'EPERM')) && attempt < 5) {
+                const waitUntil = Date.now() + 250;
+                while (Date.now() < waitUntil) { /* brief sync settle for Windows handle release */ }
+                continue;
+            }
+            break;
+        }
     }
+    try { fs.unlinkSync(stagePath); } catch {}
+    throw lastErr;
 }
 
 function fileSha256(filePath) {
@@ -798,6 +913,7 @@ function runUnpatch(paths) {
 async function runPatch(paths, options = {}) {
     const isBuildOnly = options.buildOnly !== undefined ? options.buildOnly : process.argv.includes('--build-only');
     const isForceLive = options.forceLive !== undefined ? options.forceLive : process.argv.includes('--force-live');
+    const isRestart = options.restart !== undefined ? options.restart : process.argv.includes('--restart');
 
     if (!fs.existsSync(paths.asarPath)) {
         throw new Error(`AntiGravity app.asar not found at: ${paths.asarPath}. Set AG_APP_DIR (or AG_APP_BUNDLE on macOS).`);
@@ -859,9 +975,19 @@ async function runPatch(paths, options = {}) {
             console.log('[patcher] --build-only set: skipping overwrite of resources/app.asar.');
             return { applied: false, reason: 'build-only' };
         }
+        let wasRunning = false;
         if (!isForceLive && isAntigravityRunning(paths.appBundle)) {
-            console.log('[patcher] AntiGravity is currently running. Close it and re-run `npm run patch` to apply safely.');
-            return { applied: false, reason: 'ide-running' };
+            if (isRestart) {
+                const stopRes = await stopAntigravity(paths.appBundle);
+                wasRunning = stopRes.wasRunning;
+                if (!stopRes.stopped) {
+                    console.log('[patcher] Could not close AntiGravity automatically. Close it (including system tray) and re-run `npm run patch`.');
+                    return { applied: false, reason: 'ide-running' };
+                }
+            } else {
+                console.log('[patcher] AntiGravity is currently running (check system tray). Close it and re-run `npm run patch`, or use `node patcher.cjs --restart`.');
+                return { applied: false, reason: 'ide-running' };
+            }
         }
 
         atomicReplaceFile(PATCHED_OUT, paths.asarPath);
@@ -878,7 +1004,18 @@ async function runPatch(paths, options = {}) {
             patchedAsarSha256: fileSha256(paths.asarPath),
             updatedAt: new Date().toISOString()
         });
-        return { applied: true, ideVersion: curVer, bundleSha256 };
+
+        let relaunched = false;
+        if (isRestart && wasRunning) {
+            try {
+                const cmd = await launchAntigravityDetached(paths.appBundle);
+                console.log(`[patcher] Relaunched AntiGravity (${cmd})`);
+                relaunched = true;
+            } catch (err) {
+                console.error('[patcher] Patch applied, but failed to relaunch AntiGravity:', err.message);
+            }
+        }
+        return { applied: true, ideVersion: curVer, bundleSha256, relaunched };
     } finally {
         if (fs.existsSync(tempDir)) {
             fs.rmSync(tempDir, { recursive: true, force: true });
@@ -922,7 +1059,7 @@ async function ensurePatched(paths = resolveAppPaths()) {
 
 async function main() {
     if (process.argv.includes('--help') || process.argv.includes('-h')) {
-        console.log('Usage: node patcher.cjs [--ensure | --build-only | --unpatch | --status | --doctor | --help]');
+        console.log('Usage: node patcher.cjs [--restart | --ensure | --build-only | --unpatch | --status | --doctor | --help]');
         return;
     }
     const paths = resolveAppPaths();
@@ -940,10 +1077,16 @@ async function main() {
         return;
     }
     if (process.argv.includes('--ensure')) {
-        await ensurePatched(paths);
+        const res = await ensurePatched(paths);
+        if (res && res.action === 'skipped-running' && !process.argv.includes('--allow-running')) {
+            process.exitCode = EXIT_IDE_RUNNING;
+        }
         return;
     }
-    await runPatch(paths);
+    const res = await runPatch(paths);
+    if (res && !res.applied && res.reason === 'ide-running') {
+        process.exitCode = EXIT_IDE_RUNNING;
+    }
 }
 
 if (require.main === module) {
@@ -954,8 +1097,12 @@ if (require.main === module) {
 }
 
 module.exports = {
+    EXIT_IDE_RUNNING,
     resolveAppPaths,
     isAntigravityRunning,
+    stopAntigravity,
+    resolveLaunchCommand,
+    launchAntigravityDetached,
     extractAsarWithUnpacked,
     ensurePatched,
     runPatch,

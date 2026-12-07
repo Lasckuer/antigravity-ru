@@ -49,7 +49,7 @@ jobs:
       - name: Generate SHA256SUMS
         run: |
           cp dist/ru-localization.js ru-localization.js
-          sha256sum ru-localization.js patcher.cjs build.cjs launch.cjs install.ps1 install.sh > SHA256SUMS.txt
+          sha256sum ru-localization.js patcher.cjs build.cjs launch.cjs update.cjs install.ps1 install.sh > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Extract release notes from CHANGELOG.md

@@ -178,15 +178,60 @@ test('Dev-Russian preset keeps Git/IDE terms in English while translating normal
     assert.strictEqual(pill.textContent, 'RU');
 });
 
-test('Zen UI settings inject and remove pure-CSS rules cleanly', () => {
-    win.__antigravity_ru_settings.update({ chatWidth: 'wide', hideUpgradeBanner: true });
-    const zenStyle = win.__elementsById.get('antigravity-ru-zen-style');
-    assert.ok(zenStyle, 'zen style tag should be injected');
-    assert.ok(zenStyle.textContent.includes('1040px'));
-    assert.ok(zenStyle.textContent.includes('upgrade-banner'));
+test('Zen UI settings widen chat ancestors and hide ONLY Upgrade banner (keeping View usage intact)', () => {
+    // Build mock chat column + model dropdown DOM
+    const makeNode = (tag, opts = {}) => {
+        const el = win.document.createElement(tag);
+        el.className = opts.className || '';
+        el.textContent = opts.textContent || '';
+        el.parentElement = opts.parentElement || null;
+        el.getBoundingClientRect = () => ({ height: opts.height || 40, width: opts.width || 300 });
+        return el;
+    };
 
-    win.__antigravity_ru_settings.update({ chatWidth: 'default', hideUpgradeBanner: false });
-    assert.strictEqual(win.__elementsById.has('antigravity-ru-zen-style'), false);
+    const chatCol = makeNode('DIV', { className: 'mx-auto max-w-3xl', parentElement: win.document.body });
+    const msg = makeNode('DIV', { parentElement: chatCol });
+    msg.setAttribute('data-testid', 'agent-response');
+
+    const modelMenu = makeNode('DIV', {
+        textContent: 'Модель Gemini 4 Neon Просмотр использования Google AI Pro Повышенные лимиты Перейти на AI Ultra',
+        parentElement: win.document.body,
+        height: 320
+    });
+    const usageRow = makeNode('DIV', { textContent: 'Просмотр использования', parentElement: modelMenu, height: 36 });
+    const upgradeFooter = makeNode('DIV', {
+        textContent: 'Google AI Pro Повышенные лимиты в AI Ultra Перейти на AI Ultra',
+        parentElement: modelMenu,
+        height: 58
+    });
+    const upgradeBtn = makeNode('BUTTON', { textContent: 'Перейти на AI Ultra', parentElement: upgradeFooter, height: 32 });
+
+    const origQSA = win.document.querySelectorAll;
+    win.document.querySelectorAll = (sel) => {
+        if (sel.includes('agent-response')) return [msg];
+        if (sel === 'button, a, [role="button"]') return [upgradeBtn];
+        if (sel === '[data-agy-ru-wide="1"]') return chatCol.getAttribute('data-agy-ru-wide') === '1' ? [chatCol] : [];
+        if (sel === '[data-agy-ru-upgrade-hidden="1"]') return upgradeFooter.getAttribute('data-agy-ru-upgrade-hidden') === '1' ? [upgradeFooter] : [];
+        return [];
+    };
+
+    try {
+        win.__antigravity_ru_settings.update({ chatWidth: 'wide', hideUpgradeBanner: true });
+        const zenStyle = win.__elementsById.get('antigravity-ru-zen-style');
+        assert.ok(zenStyle, 'zen style tag should be injected');
+        assert.ok(zenStyle.textContent.includes('1120px'));
+        assert.strictEqual(chatCol.getAttribute('data-agy-ru-wide'), '1');
+        assert.strictEqual(upgradeFooter.getAttribute('data-agy-ru-upgrade-hidden'), '1');
+        assert.strictEqual(usageRow.getAttribute('data-agy-ru-upgrade-hidden'), null);
+        assert.strictEqual(modelMenu.getAttribute('data-agy-ru-upgrade-hidden'), null);
+
+        win.__antigravity_ru_settings.update({ chatWidth: 'default', hideUpgradeBanner: false });
+        assert.strictEqual(win.__elementsById.has('antigravity-ru-zen-style'), false);
+        assert.strictEqual(chatCol.getAttribute('data-agy-ru-wide'), null);
+        assert.strictEqual(upgradeFooter.getAttribute('data-agy-ru-upgrade-hidden'), null);
+    } finally {
+        win.document.querySelectorAll = origQSA;
+    }
 });
 
 test('Secret Guard detects and redacts leaked keys/tokens with zero false positives', () => {

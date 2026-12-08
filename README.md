@@ -5,6 +5,7 @@
 **Чистый локальный русификатор и UX-инструменты для Google AntiGravity 2.0**  
 *(Windows · macOS · Linux · 0 телеметрии · 0 открытых портов)*
 
+[![Mentioned in Awesome Antigravity Plugins](https://img.shields.io/badge/Awesome-Antigravity%20Plugins-6366f1?style=flat-square&logo=google&logoColor=white)](https://github.com/biTQ-m/awesome-antigravity-plugins)
 [![Release](https://img.shields.io/github/v/release/Lasckuer/antigravity-ru?style=flat-square&color=1a73e8)](https://github.com/Lasckuer/antigravity-ru/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/Lasckuer/antigravity-ru/ci.yml?style=flat-square&label=tests)](https://github.com/Lasckuer/antigravity-ru/actions/workflows/ci.yml)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-1e293b?style=flat-square)](#-быстрый-старт-в-1-команду)
@@ -171,5 +172,6 @@ antigravity-ru/
 
 Основа русской локализации взята из открытого проекта [**antigravity-features-v2**](https://github.com/WiseYaroslav28/antigravity-features-v2) автора [**WiseYaroslav28**](https://github.com/WiseYaroslav28) (лицензия **MIT**): словари очищены от дублей и пересечений, DOM-движок ускорен и защищён от гонок с React, а патчер переписан с нуля без открытых портов и сторонних хуков.
 
+- Включён в каталог [**Awesome Antigravity Plugins**](https://github.com/biTQ-m/awesome-antigravity-plugins#language-packs--rtl-layout) (раздел *Language Packs & RTL Layout*)
 - История изменений: [CHANGELOG.md](./CHANGELOG.md) (**SemVer**)
 - Лицензия: **MIT** — [LICENSE](./LICENSE)

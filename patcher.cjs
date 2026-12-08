@@ -587,7 +587,7 @@ if (!window.__antigravity_ru_initialized) {
     window.__antigravity_ru_initialized = true;
     try {
         // Strictly allowlisted persistent storage bridge (Electron app_storage.json — survives random localhost ports)
-        const __AG_RU_STORAGE_KEYS = ['antigravity_ru_lang', 'antigravity_ru_settings_v1'];
+        const __AG_RU_STORAGE_KEYS = ['antigravity_ru_lang', 'antigravity_ru_settings_v1', 'antigravity_ru_wallpaper_v1'];
         window.__antigravity_ru_storage = {
             getItemSync: (key) => {
                 if (!__AG_RU_STORAGE_KEYS.includes(key)) return null;

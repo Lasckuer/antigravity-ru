@@ -654,6 +654,9 @@ test('settings & language persist across IDE restarts with new random localhost 
         turnNav: true,
         theme: 'default',
         accent: 'blue',
+        wallpaper: 'none',
+        wallpaperOpacity: '35',
+        wallpaperBlur: '0',
         ambientFx: 'none',
         ambientIntensity: 'medium',
         composerGlow: false,
@@ -744,13 +747,20 @@ test('Visual Pack & Ambient FX: themes, accents, 6 FX scenes, Prism Composer Aur
     assert.ok(fx, 'visual FX API should be exported');
     assert.strictEqual(fx.getState().mode, 'none');
     assert.strictEqual(s.__elementsById.has('antigravity-ru-fx-layer'), false, 'zero FX DOM nodes when mode is none');
+    assert.strictEqual(s.__elementsById.has('antigravity-ru-wallpaper-layer'), false, 'zero wallpaper layer when mode is none');
     assert.strictEqual(s.__elementsById.has('antigravity-ru-aurora-layer'), false, 'zero aurora layer when mode is none');
     assert.strictEqual(s.__elementsById.has('antigravity-ru-composer-aura'), false, 'zero composer aura when off');
     assert.strictEqual(s.__elementsById.has('antigravity-ru-visual-style'), false, 'no extra visual style when all defaults');
 
-    // Visual tab and cards exist in upgraded settings panel
+    // Wallpaper & Visual tabs and cards exist in upgraded settings panel
+    assert.ok(s.__elementsById.get('agy-ru-tab-wallpaper'), 'wallpaper tab should exist');
+    assert.ok(s.__elementsById.get('agy-ru-pane-wallpaper'), 'wallpaper pane should exist');
     assert.ok(s.__elementsById.get('agy-ru-tab-visual'), 'visual FX tab should exist');
     assert.ok(s.__elementsById.get('agy-ru-pane-visual'), 'visual FX pane should exist');
+    const prismWpCard = s.__elementsById.get('agy-ru-wp-prism-waves');
+    const nebulaWpCard = s.__elementsById.get('agy-ru-wp-deep-nebula');
+    const synthWpCard = s.__elementsById.get('agy-ru-wp-synth-grid');
+    assert.ok(prismWpCard && nebulaWpCard && synthWpCard, 'all scenic wallpaper cards should be mounted');
     const nebulaCard = s.__elementsById.get('agy-ru-theme-midnight-nebula');
     const violetSwatch = s.__elementsById.get('agy-ru-accent-violet');
     const firefliesCard = s.__elementsById.get('agy-ru-fx-fireflies');
@@ -827,21 +837,41 @@ test('Visual Pack & Ambient FX: themes, accents, 6 FX scenes, Prism Composer Aur
     assert.strictEqual(s.__elementsById.get('antigravity-ru-aurora-layer').childNodes.length, 3);
     assert.ok(s.__elementsById.get('antigravity-ru-visual-style').textContent.includes('agy-ru-aurora-drift-a'));
 
+    // Switch across scenic wallpapers (Prism Waves, Deep Nebula, Synth Grid) + opacity/blur
+    prismWpCard.click();
+    assert.strictEqual(fx.getState().wallpaper, 'prism-waves');
+    assert.ok(s.__elementsById.get('antigravity-ru-wallpaper-layer'), 'wallpaper layer should mount');
+    assert.ok(s.__elementsById.get('antigravity-ru-wallpaper-canvas'), 'procedural wallpaper canvas should mount');
+    nebulaWpCard.click();
+    assert.strictEqual(fx.getState().wallpaper, 'deep-nebula');
+    synthWpCard.click();
+    assert.strictEqual(fx.getState().wallpaper, 'synth-grid');
+    s.__antigravity_ru_settings.update({ wallpaperOpacity: '50', wallpaperBlur: '4' });
+    assert.ok(s.__elementsById.get('antigravity-ru-visual-style').textContent.includes('blur(4px)'));
+    assert.ok(s.__elementsById.get('antigravity-ru-visual-style').textContent.includes('opacity: 0.50'));
+
     // Invalid visual values in JSON import sanitize cleanly to safe defaults
     const imported = s.__antigravity_ru_settings.importJson(JSON.stringify({
         theme: 'invalid-theme',
         accent: 'neon-evil',
+        wallpaper: 'evil-url',
+        wallpaperOpacity: '999',
+        wallpaperBlur: '999',
         ambientFx: 'laggy-shader',
         ambientIntensity: 'extreme'
     }));
     assert.strictEqual(imported.ok, true);
     assert.strictEqual(s.__antigravity_ru_settings.get().theme, 'default');
     assert.strictEqual(s.__antigravity_ru_settings.get().accent, 'blue');
+    assert.strictEqual(s.__antigravity_ru_settings.get().wallpaper, 'none');
+    assert.strictEqual(s.__antigravity_ru_settings.get().wallpaperOpacity, '35');
+    assert.strictEqual(s.__antigravity_ru_settings.get().wallpaperBlur, '0');
     assert.strictEqual(s.__antigravity_ru_settings.get().ambientFx, 'none');
     assert.strictEqual(s.__antigravity_ru_settings.get().ambientIntensity, 'medium');
 
     // Full teardown when reset to defaults
     assert.strictEqual(s.__elementsById.has('antigravity-ru-fx-layer'), false, 'FX layer must be removed when all canvas FX are off');
+    assert.strictEqual(s.__elementsById.has('antigravity-ru-wallpaper-layer'), false, 'Wallpaper layer must be removed when none');
     assert.strictEqual(s.__elementsById.has('antigravity-ru-aurora-layer'), false, 'Aurora layer must be removed when off');
     assert.strictEqual(s.__elementsById.has('antigravity-ru-composer-aura'), false, 'Composer aura must be removed when off');
     assert.strictEqual(s.__elementsById.has('antigravity-ru-visual-style'), false, 'visual style must be removed on all defaults');

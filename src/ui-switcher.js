@@ -87,8 +87,9 @@ function closeSettingsPanel() {
 
 const AGY_PANEL_TABS = [
     { id: 'lang', label: 'Язык' },
+    { id: 'wallpaper', label: 'Фон' },
     { id: 'visual', label: 'Эффекты' },
-    { id: 'appearance', label: 'Оформление' },
+    { id: 'appearance', label: 'Вид' },
     { id: 'chat', label: 'Чат' }
 ];
 let activeSettingsTab = 'lang';
@@ -185,6 +186,46 @@ function syncSettingsPanelUi() {
         const active = b.getAttribute('data-set-accent') === curAccent;
         b.setAttribute('data-active', active ? '1' : '0');
         b.setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+
+    const curWp = cfg.wallpaper || 'none';
+    const wpBtns = document.querySelectorAll('#antigravity-ru-panel [data-set-wallpaper]');
+    for (let i = 0; i < wpBtns.length; i++) {
+        const b = wpBtns[i];
+        const active = b.getAttribute('data-set-wallpaper') === curWp;
+        b.setAttribute('data-active', active ? '1' : '0');
+        b.setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+
+    const wpControls = document.getElementById('agy-ru-wp-controls');
+    if (wpControls) {
+        wpControls.setAttribute('data-disabled', curWp === 'none' ? '1' : '0');
+    }
+
+    const curWpOp = cfg.wallpaperOpacity || '35';
+    const wpOpBtns = document.querySelectorAll('#antigravity-ru-panel [data-wp-opacity]');
+    for (let i = 0; i < wpOpBtns.length; i++) {
+        const b = wpOpBtns[i];
+        b.setAttribute('data-active', b.getAttribute('data-wp-opacity') === curWpOp ? '1' : '0');
+    }
+
+    const curWpBlur = cfg.wallpaperBlur || '0';
+    const wpBlurBtns = document.querySelectorAll('#antigravity-ru-panel [data-wp-blur]');
+    for (let i = 0; i < wpBlurBtns.length; i++) {
+        const b = wpBlurBtns[i];
+        b.setAttribute('data-active', b.getAttribute('data-wp-blur') === curWpBlur ? '1' : '0');
+    }
+
+    const wpFileStatus = document.getElementById('agy-ru-wp-file-status');
+    const wpClearBtn = document.getElementById('agy-ru-wp-clear');
+    const customMeta = typeof readStoredCustomWallpaper === 'function' ? readStoredCustomWallpaper() : null;
+    if (wpFileStatus) {
+        wpFileStatus.textContent = customMeta && customMeta.name
+            ? `Файл: ${customMeta.name}`
+            : 'Локально, 0 сети (PNG/JPG/WebP/GIF/MP4)';
+    }
+    if (wpClearBtn) {
+        wpClearBtn.style.display = customMeta ? 'inline-flex' : 'none';
     }
 
     const curFx = cfg.ambientFx || 'none';
@@ -401,8 +442,167 @@ function buildSettingsPanel() {
         () => updateAgySettings({ devRussian: !getAgySettings().devRussian }, true)
     );
 
-    // --- Tab 2: Эффекты (Темы, акцент, светлячки, аура) ---
-    const visualPane = panes.visual.inner;
+    // --- Tab 2: Фон (Обои, тема, акцент) ---
+    const bgPane = panes.wallpaper.inner;
+
+    const wpSection = document.createElement('div');
+    wpSection.className = 'agy-p-row agy-p-row-col';
+    const wpLbl = document.createElement('div');
+    wpLbl.className = 'agy-p-lbl';
+    wpLbl.textContent = 'Живые обои и фон';
+    wpSection.appendChild(wpLbl);
+
+    const wpFileInput = document.createElement('input');
+    wpFileInput.type = 'file';
+    wpFileInput.id = 'agy-ru-wp-file-input';
+    wpFileInput.accept = 'image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm';
+    wpFileInput.style.display = 'none';
+    wpFileInput.addEventListener('change', () => {
+        const file = wpFileInput.files && wpFileInput.files[0];
+        if (!file || typeof setCustomWallpaperFile !== 'function') return;
+        setCustomWallpaperFile(file, () => {
+            syncSettingsPanelUi();
+        });
+        wpFileInput.value = '';
+    });
+
+    const wpGrid = document.createElement('div');
+    wpGrid.className = 'agy-p-fx-grid';
+    const wpList = typeof AGY_WALLPAPER_PRESETS !== 'undefined'
+        ? AGY_WALLPAPER_PRESETS
+        : [
+            { id: 'none', label: 'Нет', hint: 'Чистый фон' },
+            { id: 'prism-waves', label: 'Жидкая призма', hint: 'Шёлковый неон' },
+            { id: 'deep-nebula', label: 'Космос 4K', hint: 'Туманность' },
+            { id: 'synth-grid', label: 'Кибер-горизонт', hint: 'Неоновая сетка' },
+            { id: 'custom', label: 'Свой файл', hint: 'Фото / GIF / MP4' }
+        ];
+    wpList.forEach((wp) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.id = `agy-ru-wp-${wp.id}`;
+        card.className = wp.id === 'none'
+            ? `agy-p-fx-card agy-p-theme-card-full agy-p-wp-preview-${wp.id}`
+            : `agy-p-fx-card agy-p-wp-preview-${wp.id}`;
+        card.setAttribute('data-set-wallpaper', wp.id);
+        card.setAttribute('aria-pressed', 'false');
+
+        const orb = document.createElement('span');
+        orb.className = 'agy-p-fx-orb';
+        orb.setAttribute('aria-hidden', 'true');
+
+        const meta = document.createElement('span');
+        meta.className = 'agy-p-card-meta';
+        const name = document.createElement('span');
+        name.className = 'agy-p-card-name';
+        name.textContent = wp.label;
+        const hint = document.createElement('span');
+        hint.className = 'agy-p-card-hint';
+        hint.textContent = wp.hint;
+        meta.appendChild(name);
+        meta.appendChild(hint);
+
+        const check = document.createElement('span');
+        check.className = 'agy-p-card-check';
+        check.setAttribute('aria-hidden', 'true');
+        check.textContent = '✓';
+
+        card.appendChild(orb);
+        card.appendChild(meta);
+        card.appendChild(check);
+        card.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            if (wp.id === 'custom') {
+                const hasExisting = typeof readStoredCustomWallpaper === 'function' && readStoredCustomWallpaper();
+                if (!hasExisting) {
+                    wpFileInput.click();
+                    return;
+                }
+            }
+            updateAgySettings({ wallpaper: wp.id }, true);
+        });
+        wpGrid.appendChild(card);
+    });
+    wpSection.appendChild(wpGrid);
+
+    const wpActionRow = document.createElement('div');
+    wpActionRow.className = 'agy-p-wp-actions';
+    const wpPickBtn = document.createElement('button');
+    wpPickBtn.type = 'button';
+    wpPickBtn.id = 'agy-ru-wp-upload';
+    wpPickBtn.className = 'agy-p-io-btn';
+    wpPickBtn.textContent = 'Выбрать фото / GIF / MP4';
+    wpPickBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        wpFileInput.click();
+    });
+    const wpClearBtn = document.createElement('button');
+    wpClearBtn.type = 'button';
+    wpClearBtn.id = 'agy-ru-wp-clear';
+    wpClearBtn.className = 'agy-p-io-btn agy-p-io-reset agy-p-wp-clear-btn';
+    wpClearBtn.textContent = 'Удалить';
+    wpClearBtn.style.display = 'none';
+    wpClearBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (typeof clearCustomWallpaper === 'function') clearCustomWallpaper();
+    });
+    wpActionRow.appendChild(wpPickBtn);
+    wpActionRow.appendChild(wpClearBtn);
+    wpActionRow.appendChild(wpFileInput);
+    wpSection.appendChild(wpActionRow);
+
+    const wpFileStatus = document.createElement('div');
+    wpFileStatus.id = 'agy-ru-wp-file-status';
+    wpFileStatus.className = 'agy-p-hint';
+    wpFileStatus.textContent = 'Локально, 0 сети (PNG/JPG/WebP/GIF/MP4)';
+    wpSection.appendChild(wpFileStatus);
+    bgPane.appendChild(wpSection);
+
+    const wpControls = document.createElement('div');
+    wpControls.id = 'agy-ru-wp-controls';
+    wpControls.className = 'agy-p-wp-controls';
+
+    const wpOpCol = document.createElement('div');
+    wpOpCol.className = 'agy-p-row agy-p-row-col';
+    const wpOpLbl = document.createElement('div');
+    wpOpLbl.className = 'agy-p-lbl';
+    wpOpLbl.textContent = 'Яркость фона';
+    const wpOpSeg = document.createElement('div');
+    wpOpSeg.className = 'agy-p-seg agy-p-seg-full';
+    [['20', '20%'], ['35', '35%'], ['50', '50%'], ['65', '65%']].forEach(([val, text]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('data-wp-opacity', val);
+        b.textContent = text;
+        b.addEventListener('click', () => updateAgySettings({ wallpaperOpacity: val }, true));
+        wpOpSeg.appendChild(b);
+    });
+    wpOpCol.appendChild(wpOpLbl);
+    wpOpCol.appendChild(wpOpSeg);
+    wpControls.appendChild(wpOpCol);
+
+    const wpBlurCol = document.createElement('div');
+    wpBlurCol.className = 'agy-p-row agy-p-row-col';
+    const wpBlurLbl = document.createElement('div');
+    wpBlurLbl.className = 'agy-p-lbl';
+    wpBlurLbl.textContent = 'Размытие фона';
+    const wpBlurSeg = document.createElement('div');
+    wpBlurSeg.className = 'agy-p-seg agy-p-seg-full';
+    [['0', '0px'], ['4', '4px'], ['10', '10px'], ['18', '18px']].forEach(([val, text]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('data-wp-blur', val);
+        b.textContent = text;
+        b.addEventListener('click', () => updateAgySettings({ wallpaperBlur: val }, true));
+        wpBlurSeg.appendChild(b);
+    });
+    wpBlurCol.appendChild(wpBlurLbl);
+    wpBlurCol.appendChild(wpBlurSeg);
+    wpControls.appendChild(wpBlurCol);
+    bgPane.appendChild(wpControls);
 
     const themeSection = document.createElement('div');
     themeSection.className = 'agy-p-row agy-p-row-col';
@@ -465,7 +665,7 @@ function buildSettingsPanel() {
         themeGrid.appendChild(card);
     });
     themeSection.appendChild(themeGrid);
-    visualPane.appendChild(themeSection);
+    bgPane.appendChild(themeSection);
 
     const accentRow = document.createElement('div');
     accentRow.className = 'agy-p-row';
@@ -504,7 +704,10 @@ function buildSettingsPanel() {
     });
     accentRow.appendChild(accentLbl);
     accentRow.appendChild(swatchWrap);
-    visualPane.appendChild(accentRow);
+    bgPane.appendChild(accentRow);
+
+    // --- Tab 3: Эффекты (Живая атмосфера, призма, курсор, искры) ---
+    const visualPane = panes.visual.inner;
 
     const fxSection = document.createElement('div');
     fxSection.className = 'agy-p-row agy-p-row-col';
@@ -1141,6 +1344,47 @@ function mountLangSwitcherUi() {
     border: 1px solid rgba(255, 255, 255, 0.14);
     background: rgba(255, 255, 255, 0.05);
     position: relative;
+}
+#antigravity-ru-panel .agy-p-wp-actions {
+    display: flex;
+    gap: 6px;
+}
+#antigravity-ru-panel .agy-p-wp-clear-btn {
+    flex: 0 0 auto;
+    padding: 5px 10px;
+}
+#antigravity-ru-panel .agy-p-wp-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+#antigravity-ru-panel .agy-p-wp-controls[data-disabled="1"] {
+    opacity: 0.45;
+}
+#antigravity-ru-panel .agy-p-wp-preview-none .agy-p-fx-orb {
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 46%, rgba(255, 255, 255, 0.25) 48%, rgba(255, 255, 255, 0.25) 52%, rgba(255, 255, 255, 0.06) 54%);
+}
+#antigravity-ru-panel .agy-p-wp-preview-prism-waves .agy-p-fx-orb {
+    background:
+        linear-gradient(130deg, transparent 15%, rgba(var(--agy-accent-rgb), 0.9) 46%, rgba(34, 211, 238, 0.85) 62%, transparent 88%),
+        linear-gradient(220deg, rgba(167, 139, 250, 0.55), #060916);
+}
+#antigravity-ru-panel .agy-p-wp-preview-deep-nebula .agy-p-fx-orb {
+    background:
+        radial-gradient(circle at 30% 70%, rgba(var(--agy-accent-rgb), 0.9) 0%, transparent 56%),
+        radial-gradient(circle at 72% 30%, rgba(244, 114, 182, 0.72) 0%, transparent 58%),
+        radial-gradient(circle at 60% 60%, rgba(255, 255, 255, 0.95) 0%, transparent 12%),
+        #050714;
+}
+#antigravity-ru-panel .agy-p-wp-preview-synth-grid .agy-p-fx-orb {
+    background:
+        radial-gradient(circle at 50% 48%, rgba(255, 255, 255, 0.95) 0%, rgba(var(--agy-accent-rgb), 0.85) 26%, transparent 52%),
+        linear-gradient(180deg, #07091b 0%, rgba(var(--agy-accent-rgb), 0.42) 55%, #090b18 56%, rgba(var(--agy-accent-rgb), 0.32) 100%);
+}
+#antigravity-ru-panel .agy-p-wp-preview-custom .agy-p-fx-orb {
+    background:
+        radial-gradient(circle at 32% 32%, rgba(255, 255, 255, 0.85) 0%, transparent 22%),
+        linear-gradient(155deg, rgba(var(--agy-accent-rgb), 0.35) 0%, rgba(16, 18, 28, 0.95) 55%, rgba(var(--agy-accent-rgb), 0.55) 100%);
 }
 #antigravity-ru-panel .agy-p-fx-preview-none .agy-p-fx-orb {
     background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 46%, rgba(255, 255, 255, 0.25) 48%, rgba(255, 255, 255, 0.25) 52%, rgba(255, 255, 255, 0.06) 54%);

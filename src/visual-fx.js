@@ -132,6 +132,26 @@ const AGY_THEME_PRESETS = Object.freeze({
     })
 });
 
+const AGY_WALLPAPER_STORAGE_KEY = 'antigravity_ru_wallpaper_v1';
+
+const AGY_WALLPAPER_PRESETS = Object.freeze([
+    Object.freeze({ id: 'none', label: 'Нет', hint: 'Чистый фон' }),
+    Object.freeze({ id: 'prism-waves', label: 'Жидкая призма', hint: 'Шёлковый неон' }),
+    Object.freeze({ id: 'deep-nebula', label: 'Космос 4K', hint: 'Туманность' }),
+    Object.freeze({ id: 'synth-grid', label: 'Кибер-горизонт', hint: 'Неоновая сетка' }),
+    Object.freeze({ id: 'custom', label: 'Свой файл', hint: 'Фото / GIF / MP4' })
+]);
+
+const agyWallpaperState = {
+    mode: 'none',
+    accent: 'blue',
+    opacity: '35',
+    blur: '0',
+    customMeta: null, // { kind: 'image'|'video', name: string, dataUrl?: string, objectUrl?: string }
+    customLoaded: false,
+    onVisibility: null
+};
+
 const AGY_FX_MODES = Object.freeze([
     Object.freeze({ id: 'none', label: 'Выкл', hint: '0% CPU' }),
     Object.freeze({ id: 'fireflies', label: 'Светлячки', hint: 'Огоньки со шлейфом' }),
@@ -486,11 +506,12 @@ function buildVisualThemeCss(cfg) {
     const accent = getAccentPalette(cfg.accent);
     const hasCustomTheme = theme.id !== 'default';
     const hasCustomAccent = accent.id !== 'blue';
+    const hasWallpaper = Boolean(cfg.wallpaper && cfg.wallpaper !== 'none');
     const hasAurora = cfg.ambientFx === 'aurora';
     const hasComposerGlow = Boolean(cfg.composerGlow);
     const intensityCfg = AGY_FX_INTENSITY_CONFIG[cfg.ambientIntensity] || AGY_FX_INTENSITY_CONFIG.medium;
 
-    if (!hasCustomTheme && !hasCustomAccent && !hasAurora && !hasComposerGlow) {
+    if (!hasCustomTheme && !hasCustomAccent && !hasWallpaper && !hasAurora && !hasComposerGlow) {
         return '';
     }
 
@@ -634,6 +655,52 @@ main {
 }`);
     }
 
+    if (hasWallpaper) {
+        const op = (Number(cfg.wallpaperOpacity || '35') / 100).toFixed(2);
+        const blurPx = Number(cfg.wallpaperBlur || '0');
+        const scaleBase = blurPx > 0 ? 1.06 : 1.02;
+        const isProcedural = cfg.wallpaper !== 'custom';
+        parts.push(`
+#antigravity-ru-wallpaper-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 2147482895;
+    mix-blend-mode: screen;
+    opacity: ${op};
+    transition: opacity 0.3s ease;
+}
+#antigravity-ru-wallpaper-layer .agy-wp-media {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+    filter: ${blurPx > 0 ? `blur(${blurPx}px) ` : ''}brightness(${isProcedural ? '0.96' : '0.84'}) saturate(1.12);
+    transform: scale(${scaleBase});
+    will-change: transform;
+}
+#antigravity-ru-wallpaper-layer::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse 85% 85% at 50% 50%, transparent 48%, rgba(0, 0, 0, 0.48) 100%);
+}
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes agy-ru-wp-breathe {
+        0%, 100% { transform: scale(${scaleBase}) translate3d(0, 0, 0); }
+        50% { transform: scale(${(scaleBase + 0.035).toFixed(3)}) translate3d(-0.8%, -0.6%, 0); }
+    }
+    #antigravity-ru-wallpaper-layer[data-wp-animated="1"] .agy-wp-media {
+        animation: agy-ru-wp-breathe 26s ease-in-out infinite;
+    }
+}`);
+    }
+
     if (hasAurora) {
         const a1 = (0.23 * intensityCfg.auroraAlpha).toFixed(3);
         const a2 = (0.17 * intensityCfg.auroraAlpha).toFixed(3);
@@ -767,11 +834,562 @@ function destroyCanvasFx() {
     }
 }
 
+function createSeededRand(seed) {
+    let s = seed >>> 0;
+    return () => {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        return s / 4294967296;
+    };
+}
+
+function renderPrismWavesWallpaper(ctx, w, h, palette) {
+    const rand = createSeededRand(20260417);
+    ctx.clearRect(0, 0, w, h);
+
+    // Deep luminous base
+    const base = ctx.createLinearGradient(0, 0, w, h);
+    base.addColorStop(0, '#040612');
+    base.addColorStop(0.5, '#090b1b');
+    base.addColorStop(1, '#050814');
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, w, h);
+
+    // Volumetric chromatic ambient blooms
+    const blooms = [
+        { x: w * 0.18, y: h * 0.22, r: w * 0.48, c: `rgba(${palette.rgb}, 0.44)` },
+        { x: w * 0.82, y: h * 0.28, r: w * 0.44, c: palette.prismB, alpha: 0.34 },
+        { x: w * 0.54, y: h * 0.84, r: w * 0.52, c: palette.prismC, alpha: 0.36 },
+        { x: w * 0.78, y: h * 0.78, r: w * 0.32, c: `rgba(${palette.glowRgb}, 0.26)` }
+    ];
+    for (let i = 0; i < blooms.length; i++) {
+        const b = blooms[i];
+        ctx.save();
+        if (b.alpha !== undefined) ctx.globalAlpha = b.alpha;
+        const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r);
+        g.addColorStop(0, b.c);
+        g.addColorStop(0.55, b.c.startsWith('rgba') ? b.c.replace(/[\d.]+\)$/, '0.08)') : 'rgba(138, 180, 248, 0.08)');
+        g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+        ctx.restore();
+    }
+
+    // Layered refractive silk S-wave ribbons with glowing specular crests
+    const ribbons = [
+        { y0: h * 0.78, y1: h * 0.14, c1x: w * 0.28, c1y: h * 0.12, c2x: w * 0.68, c2y: h * 0.88, thickness: h * 0.28, colA: palette.hex, colB: palette.prismB, op: 0.34 },
+        { y0: h * 0.92, y1: h * 0.34, c1x: w * 0.36, c1y: h * 0.26, c2x: w * 0.74, c2y: h * 0.98, thickness: h * 0.24, colA: palette.prismC, colB: palette.hex, op: 0.30 },
+        { y0: h * 0.52, y1: h * 0.02, c1x: w * 0.22, c1y: h * 0.72, c2x: w * 0.62, c2y: h * 0.04, thickness: h * 0.22, colA: palette.prismB, colB: palette.prismC, op: 0.28 },
+        { y0: h * 0.24, y1: h * 0.82, c1x: w * 0.42, c1y: h * 0.05, c2x: w * 0.64, c2y: h * 0.95, thickness: h * 0.18, colA: palette.hex, colB: '#ffffff', op: 0.20 },
+        { y0: h * 0.68, y1: h * 0.44, c1x: w * 0.30, c1y: h * 0.94, c2x: w * 0.72, c2y: h * 0.18, thickness: h * 0.16, colA: palette.prismC, colB: palette.prismB, op: 0.24 }
+    ];
+
+    for (let i = 0; i < ribbons.length; i++) {
+        const rb = ribbons[i];
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        const grad = ctx.createLinearGradient(0, rb.y0, w, rb.y1);
+        grad.addColorStop(0, 'rgba(0,0,0,0)');
+        grad.addColorStop(0.22, rb.colA);
+        grad.addColorStop(0.55, rb.colB);
+        grad.addColorStop(0.85, rb.colA);
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+
+        ctx.globalAlpha = rb.op;
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(-40, rb.y0);
+        ctx.bezierCurveTo(rb.c1x, rb.c1y, rb.c2x, rb.c2y, w + 40, rb.y1);
+        ctx.lineTo(w + 40, rb.y1 + rb.thickness);
+        ctx.bezierCurveTo(rb.c2x - 30, rb.c2y + rb.thickness * 0.75, rb.c1x + 30, rb.c1y + rb.thickness * 0.9, -40, rb.y0 + rb.thickness);
+        ctx.closePath();
+        ctx.fill();
+
+        // Crisp luminous glass crest line
+        ctx.globalAlpha = rb.op * 1.45;
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-40, rb.y0);
+        ctx.bezierCurveTo(rb.c1x, rb.c1y, rb.c2x, rb.c2y, w + 40, rb.y1);
+        ctx.stroke();
+
+        ctx.globalAlpha = rb.op * 0.85;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    // Subtle shimmering optical motes
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    for (let i = 0; i < 85; i++) {
+        const x = rand() * w;
+        const y = rand() * h;
+        const r = 0.7 + rand() * 1.8;
+        ctx.fillStyle = `rgba(${palette.glowRgb}, ${(0.18 + rand() * 0.45).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    ctx.restore();
+}
+
+function renderDeepNebulaWallpaper(ctx, w, h, palette) {
+    const rand = createSeededRand(9001337);
+    ctx.clearRect(0, 0, w, h);
+
+    const sky = ctx.createLinearGradient(0, 0, w, h);
+    sky.addColorStop(0, '#02040d');
+    sky.addColorStop(0.45, '#07091b');
+    sky.addColorStop(1, '#030510');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, h);
+
+    // Volumetric diagonal Milky Way nebula clouds
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    const colors = [
+        `rgba(${palette.rgb}, 0.24)`,
+        `rgba(${palette.glowRgb}, 0.16)`,
+        palette.prismB,
+        palette.prismC,
+        'rgba(99, 102, 241, 0.22)'
+    ];
+    for (let i = 0; i < 52; i++) {
+        const t = i / 52;
+        const cx = w * (0.06 + t * 0.88) + (rand() - 0.5) * w * 0.28;
+        const cy = h * (0.88 - t * 0.76) + (rand() - 0.5) * h * 0.34;
+        const rx = w * (0.08 + rand() * 0.18);
+        const ry = rx * (0.45 + rand() * 0.45);
+        const col = colors[i % colors.length];
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate((rand() - 0.5) * 1.4 - 0.55);
+        ctx.scale(1, ry / rx);
+        ctx.globalAlpha = col.startsWith('rgba') ? 0.85 : (0.12 + rand() * 0.16);
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+        g.addColorStop(0, col);
+        g.addColorStop(0.55, col.startsWith('rgba') ? col.replace(/[\d.]+\)$/, '0.06)') : 'rgba(138, 180, 248, 0.05)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, rx, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    // Bright galactic core bloom
+    const core = ctx.createRadialGradient(w * 0.52, h * 0.46, 0, w * 0.52, h * 0.46, w * 0.28);
+    core.addColorStop(0, `rgba(255, 255, 255, 0.22)`);
+    core.addColorStop(0.28, `rgba(${palette.glowRgb}, 0.24)`);
+    core.addColorStop(0.65, `rgba(${palette.rgb}, 0.08)`);
+    core.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = core;
+    ctx.fillRect(0, 0, w, h);
+
+    // Rich starfield (400 multi-temperature stars + 14 diffraction spike hero stars)
+    const starCols = ['255, 255, 255', '210, 228, 255', '255, 236, 198', palette.glowRgb];
+    for (let i = 0; i < 400; i++) {
+        const x = rand() * w;
+        const y = rand() * h;
+        const r = Math.pow(rand(), 2.4) * 2.1 + 0.4;
+        const a = 0.22 + rand() * 0.72;
+        const sc = starCols[i % starCols.length];
+        ctx.fillStyle = `rgba(${sc}, ${a.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    for (let i = 0; i < 14; i++) {
+        const x = w * (0.08 + rand() * 0.84);
+        const y = h * (0.08 + rand() * 0.84);
+        const r = 10 + rand() * 14;
+        const halo = ctx.createRadialGradient(x, y, 0, x, y, r);
+        halo.addColorStop(0, 'rgba(255,255,255,0.92)');
+        halo.addColorStop(0.25, `rgba(${palette.glowRgb}, 0.42)`);
+        halo.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        const arm = r * 1.15;
+        ctx.strokeStyle = `rgba(255, 255, 255, 0.55)`;
+        ctx.lineWidth = 0.85;
+        ctx.beginPath();
+        ctx.moveTo(x - arm, y);
+        ctx.lineTo(x + arm, y);
+        ctx.moveTo(x, y - arm);
+        ctx.lineTo(x, y + arm);
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+function renderSynthGridWallpaper(ctx, w, h, palette) {
+    const rand = createSeededRand(778899);
+    const horizonY = h * 0.58;
+    ctx.clearRect(0, 0, w, h);
+
+    // Twilight cyber sky
+    const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
+    sky.addColorStop(0, '#030511');
+    sky.addColorStop(0.55, '#0b0e24');
+    sky.addColorStop(1, `rgba(${palette.rgb}, 0.34)`);
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, horizonY + 2);
+
+    // Ground plane
+    const ground = ctx.createLinearGradient(0, horizonY, 0, h);
+    ground.addColorStop(0, `rgba(${palette.rgb}, 0.16)`);
+    ground.addColorStop(0.25, '#070816');
+    ground.addColorStop(1, '#020309');
+    ctx.fillStyle = ground;
+    ctx.fillRect(0, horizonY, w, h - horizonY);
+
+    // Upper stars
+    for (let i = 0; i < 200; i++) {
+        const x = rand() * w;
+        const y = rand() * (horizonY * 0.88);
+        const r = 0.45 + rand() * 1.4;
+        ctx.fillStyle = `rgba(255, 255, 255, ${(0.2 + rand() * 0.65).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // Glowing horizon orb / sun
+    const sunX = w * 0.5;
+    const sunR = Math.min(w, h) * 0.19;
+    const sunY = horizonY - sunR * 0.16;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    const aura = ctx.createRadialGradient(sunX, sunY, sunR * 0.2, sunX, sunY, sunR * 3.1);
+    aura.addColorStop(0, `rgba(${palette.glowRgb}, 0.55)`);
+    aura.addColorStop(0.35, `rgba(${palette.rgb}, 0.24)`);
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.fillRect(0, 0, w, horizonY + 120);
+
+    // Clipped retro-segmented sun above horizon
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, w, horizonY);
+    ctx.clip();
+    const sunGrad = ctx.createLinearGradient(sunX, sunY - sunR, sunX, horizonY);
+    sunGrad.addColorStop(0, '#ffffff');
+    sunGrad.addColorStop(0.32, palette.hex);
+    sunGrad.addColorStop(0.75, palette.prismB);
+    sunGrad.addColorStop(1, palette.prismC);
+    ctx.fillStyle = sunGrad;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle scanline slices across lower half of sun
+    ctx.globalCompositeOperation = 'destination-out';
+    for (let s = 0; s < 6; s++) {
+        const sy = sunY + sunR * (0.12 + s * 0.14);
+        const sh = 2 + s * 1.6;
+        ctx.fillStyle = 'rgba(0,0,0,0.82)';
+        ctx.fillRect(sunX - sunR - 4, sy, sunR * 2 + 8, sh);
+    }
+    ctx.restore();
+
+    // Perspective 3D vanishing-point grid
+    ctx.strokeStyle = `rgba(${palette.rgb}, 0.42)`;
+    ctx.lineWidth = 1.15;
+    const rays = 26;
+    for (let i = -rays; i <= rays; i++) {
+        const spread = i * (w / 10);
+        ctx.beginPath();
+        ctx.moveTo(sunX + i * 10, horizonY);
+        ctx.lineTo(sunX + spread * 2.1, h + 10);
+        ctx.stroke();
+    }
+
+    const rows = 18;
+    for (let r = 1; r <= rows; r++) {
+        const t = Math.pow(r / rows, 2.25);
+        const y = horizonY + t * (h - horizonY);
+        ctx.strokeStyle = `rgba(${palette.glowRgb}, ${(0.12 + t * 0.55).toFixed(2)})`;
+        ctx.lineWidth = 0.8 + t * 1.1;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+    }
+
+    // Crisp luminous horizon beam
+    const beam = ctx.createLinearGradient(0, horizonY - 2, 0, horizonY + 12);
+    beam.addColorStop(0, 'rgba(255,255,255,0)');
+    beam.addColorStop(0.3, `rgba(${palette.glowRgb}, 0.85)`);
+    beam.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = beam;
+    ctx.fillRect(0, horizonY - 4, w, 18);
+    ctx.restore();
+}
+
+function readStoredCustomWallpaper() {
+    if (agyWallpaperState.customLoaded) return agyWallpaperState.customMeta;
+    agyWallpaperState.customLoaded = true;
+    try {
+        const raw = typeof readPersistentKey === 'function' ? readPersistentKey(AGY_WALLPAPER_STORAGE_KEY) : null;
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed.dataUrl === 'string' && parsed.dataUrl.startsWith('data:image/')) {
+                agyWallpaperState.customMeta = {
+                    kind: 'image',
+                    name: String(parsed.name || 'custom-image'),
+                    dataUrl: parsed.dataUrl
+                };
+                return agyWallpaperState.customMeta;
+            }
+        }
+    } catch {}
+    return null;
+}
+
+function saveCustomWallpaperImage(name, dataUrl) {
+    const payload = { kind: 'image', name: String(name || 'wallpaper'), dataUrl };
+    agyWallpaperState.customMeta = payload;
+    agyWallpaperState.customLoaded = true;
+    try {
+        const serialized = JSON.stringify(payload);
+        if (typeof window !== 'undefined' && window.__antigravity_ru_storage && typeof window.__antigravity_ru_storage.setItem === 'function') {
+            window.__antigravity_ru_storage.setItem(AGY_WALLPAPER_STORAGE_KEY, serialized);
+        }
+        if (typeof localStorage !== 'undefined' && serialized.length < 3_500_000) {
+            localStorage.setItem(AGY_WALLPAPER_STORAGE_KEY, serialized);
+        }
+    } catch {}
+}
+
+function clearCustomWallpaper() {
+    if (agyWallpaperState.customMeta && agyWallpaperState.customMeta.objectUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+        try { URL.revokeObjectURL(agyWallpaperState.customMeta.objectUrl); } catch {}
+    }
+    agyWallpaperState.customMeta = null;
+    agyWallpaperState.customLoaded = true;
+    try {
+        if (typeof window !== 'undefined' && window.__antigravity_ru_storage && typeof window.__antigravity_ru_storage.setItem === 'function') {
+            window.__antigravity_ru_storage.setItem(AGY_WALLPAPER_STORAGE_KEY, '');
+        }
+        if (typeof localStorage !== 'undefined') {
+            localStorage.removeItem(AGY_WALLPAPER_STORAGE_KEY);
+        }
+    } catch {}
+    if (typeof getAgySettings === 'function' && getAgySettings().wallpaper === 'custom') {
+        updateAgySettings({ wallpaper: 'none' }, true);
+    } else if (typeof syncSettingsPanelUi === 'function') {
+        syncSettingsPanelUi();
+    }
+}
+
+function setCustomWallpaperFile(file, onDone) {
+    const finish = (res) => { if (typeof onDone === 'function') onDone(res); };
+    if (!file || typeof file.type !== 'string') {
+        finish({ ok: false, error: 'Файл не выбран' });
+        return;
+    }
+    const isVideo = file.type.startsWith('video/');
+    const isImage = file.type.startsWith('image/');
+    if (!isImage && !isVideo) {
+        finish({ ok: false, error: 'Нужно фото, GIF или MP4/WebM' });
+        return;
+    }
+
+    if (isVideo) {
+        if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+            finish({ ok: false, error: 'Видео недоступно' });
+            return;
+        }
+        if (agyWallpaperState.customMeta && agyWallpaperState.customMeta.objectUrl) {
+            try { URL.revokeObjectURL(agyWallpaperState.customMeta.objectUrl); } catch {}
+        }
+        const objectUrl = URL.createObjectURL(file);
+        agyWallpaperState.customMeta = { kind: 'video', name: file.name || 'video', objectUrl };
+        agyWallpaperState.customLoaded = true;
+        updateAgySettings({ wallpaper: 'custom' }, true);
+        finish({ ok: true, kind: 'video', name: file.name });
+        return;
+    }
+
+    if (typeof FileReader === 'undefined') {
+        finish({ ok: false, error: 'FileReader недоступен' });
+        return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+        const rawUrl = String(reader.result || '');
+        if (!rawUrl.startsWith('data:image/')) {
+            finish({ ok: false, error: 'Некорректное изображение' });
+            return;
+        }
+        // Keep animated GIFs intact (up to ~3 MB)
+        if (file.type === 'image/gif' || typeof Image === 'undefined') {
+            saveCustomWallpaperImage(file.name, rawUrl);
+            updateAgySettings({ wallpaper: 'custom' }, true);
+            finish({ ok: true, kind: 'image', name: file.name });
+            return;
+        }
+        // Downscale oversized static photos cleanly to <= 1920px WebP/JPEG for instant load & persistent storage
+        const img = new Image();
+        img.onload = () => {
+            try {
+                const maxDim = 1920;
+                let tw = img.naturalWidth || img.width || 1280;
+                let th = img.naturalHeight || img.height || 720;
+                if (tw > maxDim || th > maxDim) {
+                    const k = Math.min(maxDim / tw, maxDim / th);
+                    tw = Math.max(1, Math.round(tw * k));
+                    th = Math.max(1, Math.round(th * k));
+                }
+                const c = document.createElement('canvas');
+                c.width = tw;
+                c.height = th;
+                const cctx = c.getContext && c.getContext('2d');
+                if (cctx) {
+                    cctx.drawImage(img, 0, 0, tw, th);
+                    let compressed = c.toDataURL('image/webp', 0.84);
+                    if (!compressed || !compressed.startsWith('data:image/webp')) {
+                        compressed = c.toDataURL('image/jpeg', 0.85);
+                    }
+                    saveCustomWallpaperImage(file.name, compressed || rawUrl);
+                } else {
+                    saveCustomWallpaperImage(file.name, rawUrl);
+                }
+            } catch {
+                saveCustomWallpaperImage(file.name, rawUrl);
+            }
+            updateAgySettings({ wallpaper: 'custom' }, true);
+            finish({ ok: true, kind: 'image', name: file.name });
+        };
+        img.onerror = () => {
+            saveCustomWallpaperImage(file.name, rawUrl);
+            updateAgySettings({ wallpaper: 'custom' }, true);
+            finish({ ok: true, kind: 'image', name: file.name });
+        };
+        img.src = rawUrl;
+    };
+    reader.readAsDataURL(file);
+}
+
+function destroyWallpaperLayer() {
+    if (typeof document !== 'undefined') {
+        if (agyWallpaperState.onVisibility) {
+            document.removeEventListener('visibilitychange', agyWallpaperState.onVisibility);
+            agyWallpaperState.onVisibility = null;
+        }
+        const el = document.getElementById('antigravity-ru-wallpaper-layer');
+        if (el) el.remove();
+    }
+    agyWallpaperState.mode = 'none';
+}
+
+function mountWallpaperLayer(cfg) {
+    if (typeof document === 'undefined' || !document.body || !isTopBrowserWindow()) return;
+    const mode = cfg.wallpaper || 'none';
+    const accent = cfg.accent || 'blue';
+
+    if (mode === 'none') {
+        destroyWallpaperLayer();
+        return;
+    }
+
+    if (mode === 'custom') {
+        const meta = readStoredCustomWallpaper();
+        if (!meta) {
+            destroyWallpaperLayer();
+            return;
+        }
+        const existing = document.getElementById('antigravity-ru-wallpaper-layer');
+        if (existing && agyWallpaperState.mode === 'custom' && existing.getAttribute('data-wp-src') === (meta.objectUrl || meta.name)) {
+            return;
+        }
+        destroyWallpaperLayer();
+        const layer = document.createElement('div');
+        layer.id = 'antigravity-ru-wallpaper-layer';
+        layer.setAttribute('aria-hidden', 'true');
+        layer.setAttribute('data-wp-mode', 'custom');
+        layer.setAttribute('data-wp-src', meta.objectUrl || meta.name);
+        layer.setAttribute('data-wp-animated', meta.kind === 'video' ? '0' : '1');
+
+        if (meta.kind === 'video' && meta.objectUrl) {
+            const vid = document.createElement('video');
+            vid.id = 'antigravity-ru-wallpaper-video';
+            vid.className = 'agy-wp-media';
+            vid.src = meta.objectUrl;
+            vid.autoplay = true;
+            vid.loop = true;
+            vid.muted = true;
+            vid.playsInline = true;
+            layer.appendChild(vid);
+            agyWallpaperState.onVisibility = () => {
+                try {
+                    if (document.hidden) vid.pause();
+                    else if (!prefersReducedMotion()) vid.play().catch(() => {});
+                } catch {}
+            };
+            document.addEventListener('visibilitychange', agyWallpaperState.onVisibility);
+            if (!prefersReducedMotion() && typeof vid.play === 'function') {
+                try { vid.play().catch(() => {}); } catch {}
+            }
+        } else if (meta.dataUrl) {
+            const img = document.createElement('img');
+            img.id = 'antigravity-ru-wallpaper-img';
+            img.className = 'agy-wp-media';
+            img.alt = '';
+            img.src = meta.dataUrl;
+            layer.appendChild(img);
+        }
+        document.body.appendChild(layer);
+        agyWallpaperState.mode = 'custom';
+        return;
+    }
+
+    // Built-in procedural scenic wallpaper (rendered once to canvas — 0% ongoing JS CPU!)
+    const existing = document.getElementById('antigravity-ru-wallpaper-layer');
+    if (existing && agyWallpaperState.mode === mode && agyWallpaperState.accent === accent) {
+        return;
+    }
+
+    destroyWallpaperLayer();
+    const layer = document.createElement('div');
+    layer.id = 'antigravity-ru-wallpaper-layer';
+    layer.setAttribute('aria-hidden', 'true');
+    layer.setAttribute('data-wp-mode', mode);
+    layer.setAttribute('data-wp-animated', '1');
+
+    const canvas = document.createElement('canvas');
+    canvas.id = 'antigravity-ru-wallpaper-canvas';
+    canvas.className = 'agy-wp-media';
+    canvas.width = 1600;
+    canvas.height = 900;
+    layer.appendChild(canvas);
+    document.body.appendChild(layer);
+
+    const ctx = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
+    if (ctx) {
+        const pal = getAccentPalette(accent);
+        if (mode === 'prism-waves') renderPrismWavesWallpaper(ctx, 1600, 900, pal);
+        else if (mode === 'deep-nebula') renderDeepNebulaWallpaper(ctx, 1600, 900, pal);
+        else if (mode === 'synth-grid') renderSynthGridWallpaper(ctx, 1600, 900, pal);
+    }
+
+    agyWallpaperState.mode = mode;
+    agyWallpaperState.accent = accent;
+}
+
 function destroyAmbientFx() {
     agyFxState.mode = 'none';
     agyFxState.cursorGlow = false;
     agyFxState.typingSparks = false;
     agyFxState.composerGlow = false;
+    destroyWallpaperLayer();
     destroyAuroraLayer();
     destroyCanvasFx();
     destroyComposerAura();
@@ -1469,6 +2087,7 @@ function applyVisualSuite(settingsOverride) {
         pillWrap.setAttribute('data-autohide', cfg.autoHidePill ? '1' : '0');
     }
 
+    mountWallpaperLayer(cfg);
     mountComposerAura(Boolean(cfg.composerGlow));
     mountAmbientFx(cfg);
 }
@@ -1477,6 +2096,7 @@ if (typeof window !== 'undefined') {
     window.__antigravity_ru_fx = {
         getState: () => ({
             mode: agyFxState.mode,
+            wallpaper: agyWallpaperState.mode,
             intensity: agyFxState.intensity,
             accent: agyFxState.accent,
             cursorGlow: agyFxState.cursorGlow,
@@ -1490,8 +2110,12 @@ if (typeof window !== 'undefined') {
         apply: () => applyVisualSuite(),
         destroy: destroyAmbientFx,
         resolveComposerCard,
+        setCustomWallpaperFile,
+        clearCustomWallpaper,
+        getCustomWallpaperMeta: () => readStoredCustomWallpaper(),
         THEMES: Object.keys(AGY_THEME_PRESETS),
         ACCENTS: Object.keys(AGY_ACCENT_PALETTES),
+        WALLPAPERS: AGY_WALLPAPER_PRESETS.map((w) => w.id),
         FX_MODES: AGY_FX_MODES.map((m) => m.id)
     };
 }

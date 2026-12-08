@@ -137,6 +137,7 @@ const AGY_WALLPAPER_STORAGE_KEY = 'antigravity_ru_wallpaper_v1';
 const AGY_WALLPAPER_PRESETS = Object.freeze([
     Object.freeze({ id: 'none', label: 'Нет', hint: 'Чистый фон' }),
     Object.freeze({ id: 'optical-prism', label: 'Призма-матрица', hint: 'Матрица и аура' }),
+    Object.freeze({ id: 'neural-matrix', label: 'Нейро-матрица', hint: 'Живой ритм ИИ' }),
     Object.freeze({ id: 'prism-waves', label: 'Жидкая призма', hint: 'Шёлковый неон' }),
     Object.freeze({ id: 'deep-nebula', label: 'Космос 4K', hint: 'Туманность' }),
     Object.freeze({ id: 'synth-grid', label: 'Кибер-горизонт', hint: 'Неоновая сетка' }),
@@ -155,6 +156,8 @@ const agyWallpaperState = {
     running: false,
     lastFrameTs: 0,
     startTs: 0,
+    phase: 0,
+    curSpeedMul: 1.0,
     canvas: null,
     ctx: null,
     width: 0,
@@ -262,7 +265,7 @@ function getThemePreset(themeId) {
 
 function isProtectedUiNode(el) {
     if (!el || !el.closest) return false;
-    return !!el.closest('#antigravity-ru-panel, #antigravity-ru-switcher-wrap, #antigravity-ru-collector, #antigravity-ru-secret-banner, .monaco-editor, .xterm, .terminal-container');
+    return !!el.closest('#antigravity-ru-panel, #antigravity-ru-switcher-wrap, #antigravity-ru-collector, #antigravity-ru-secret-banner, #antigravity-ru-pulse-hud, #antigravity-ru-token-meter, #antigravity-ru-privacy-pill, .monaco-editor, .xterm, .terminal-container');
 }
 
 function resolveComposerCard(startEl) {
@@ -675,7 +678,7 @@ main {
     if (hasWallpaper) {
         const op = (Number(cfg.wallpaperOpacity || '35') / 100).toFixed(2);
         const blurPx = Number(cfg.wallpaperBlur || '0');
-        const isLiveMatrix = cfg.wallpaper === 'optical-prism';
+        const isLiveMatrix = cfg.wallpaper === 'optical-prism' || cfg.wallpaper === 'neural-matrix';
         const scaleBase = blurPx > 0 ? 1.06 : (isLiveMatrix ? 1.0 : 1.02);
         const isProcedural = cfg.wallpaper !== 'custom';
         parts.push(`
@@ -1446,12 +1449,27 @@ function getPerfNow() {
     return typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
 }
 
+function renderLiveWallpaperFrame(ts) {
+    if (agyWallpaperState.mode === 'neural-matrix' && typeof renderNeuralMatrixFrame === 'function') {
+        renderNeuralMatrixFrame(
+            agyWallpaperState.ctx,
+            agyWallpaperState.width || 1440,
+            agyWallpaperState.height || 810,
+            ts,
+            agyWallpaperState,
+            getAccentPalette(agyWallpaperState.accent)
+        );
+        return;
+    }
+    renderOpticalPrismFrame(ts);
+}
+
 function opticalPrismTick(ts) {
     if (!agyWallpaperState.running) return;
     // Cap cleanly at ~30fps for ultra-low CPU usage
     if (!agyWallpaperState.lastFrameTs || ts - agyWallpaperState.lastFrameTs >= 32) {
         agyWallpaperState.lastFrameTs = ts;
-        renderOpticalPrismFrame(ts);
+        renderLiveWallpaperFrame(ts);
     }
     if (typeof requestAnimationFrame === 'function') {
         agyWallpaperState.rafId = requestAnimationFrame(opticalPrismTick);
@@ -1494,18 +1512,18 @@ function mountWallpaperLayer(cfg) {
         return;
     }
 
-    if (mode === 'optical-prism') {
+    if (mode === 'optical-prism' || mode === 'neural-matrix') {
         const existing = document.getElementById('antigravity-ru-wallpaper-layer');
-        if (existing && agyWallpaperState.mode === 'optical-prism' && agyWallpaperState.canvas) {
+        if (existing && agyWallpaperState.mode === mode && agyWallpaperState.canvas) {
             agyWallpaperState.accent = accent;
-            if (prefersReducedMotion()) renderOpticalPrismFrame(getPerfNow());
+            if (prefersReducedMotion()) renderLiveWallpaperFrame(getPerfNow());
             return;
         }
         destroyWallpaperLayer();
         const layer = document.createElement('div');
         layer.id = 'antigravity-ru-wallpaper-layer';
         layer.setAttribute('aria-hidden', 'true');
-        layer.setAttribute('data-wp-mode', 'optical-prism');
+        layer.setAttribute('data-wp-mode', mode);
         layer.setAttribute('data-wp-animated', '0');
 
         const canvas = document.createElement('canvas');
@@ -1514,7 +1532,7 @@ function mountWallpaperLayer(cfg) {
         layer.appendChild(canvas);
         document.body.appendChild(layer);
 
-        agyWallpaperState.mode = 'optical-prism';
+        agyWallpaperState.mode = mode;
         agyWallpaperState.accent = accent;
         agyWallpaperState.canvas = canvas;
         agyWallpaperState.ctx = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
@@ -1524,7 +1542,7 @@ function mountWallpaperLayer(cfg) {
 
         agyWallpaperState.onResize = () => {
             resizeOpticalPrismCanvas();
-            if (prefersReducedMotion()) renderOpticalPrismFrame(getPerfNow());
+            if (prefersReducedMotion()) renderLiveWallpaperFrame(getPerfNow());
         };
         agyWallpaperState.onMouseMove = (ev) => {
             if (!ev) return;
@@ -1543,7 +1561,7 @@ function mountWallpaperLayer(cfg) {
         agyWallpaperState.onVisibility = () => {
             if (document.hidden) {
                 stopOpticalPrismLoop();
-            } else if (!prefersReducedMotion() && agyWallpaperState.mode === 'optical-prism') {
+            } else if (!prefersReducedMotion() && (agyWallpaperState.mode === 'optical-prism' || agyWallpaperState.mode === 'neural-matrix')) {
                 agyWallpaperState.running = true;
                 agyWallpaperState.lastFrameTs = 0;
                 if (typeof requestAnimationFrame === 'function') {
@@ -1561,7 +1579,7 @@ function mountWallpaperLayer(cfg) {
         document.addEventListener('visibilitychange', agyWallpaperState.onVisibility);
 
         if (prefersReducedMotion() || document.hidden || typeof requestAnimationFrame !== 'function') {
-            renderOpticalPrismFrame(agyWallpaperState.startTs + 4200);
+            renderLiveWallpaperFrame(agyWallpaperState.startTs + 4200);
             return;
         }
         agyWallpaperState.running = true;

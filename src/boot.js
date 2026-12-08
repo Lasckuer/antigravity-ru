@@ -12,6 +12,9 @@
         if (typeof applyVisualSuite === 'function') applyVisualSuite();
         if (typeof mountLangSwitcherUi === 'function') mountLangSwitcherUi();
         if (typeof mountSecretGuard === 'function') mountSecretGuard();
+        if (typeof mountNeuralPulse === 'function') mountNeuralPulse();
+        if (typeof mountPromptMeter === 'function') mountPromptMeter();
+        if (typeof mountPrivacyShield === 'function') mountPrivacyShield();
         if (typeof mountDevCollector === 'function') mountDevCollector();
         if (!isEnglishMode()) {
             translateTree(document.body);

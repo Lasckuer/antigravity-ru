@@ -48,6 +48,12 @@ function applyLanguageMode(nextLang, persist) {
     if (typeof runZenUiDomPass === 'function') {
         runZenUiDomPass();
     }
+    if (typeof runPrivacyShieldPass === 'function') {
+        runPrivacyShieldPass();
+    }
+    if (typeof updatePulseDom === 'function') {
+        updatePulseDom();
+    }
 
     updateLangSwitcherPill();
     syncSettingsPanelUi();
@@ -350,6 +356,9 @@ function syncSettingsPanelUi() {
     syncToggle('agy-ru-opt-glow', Boolean(cfg.composerGlow));
     syncToggle('agy-ru-opt-cursorglow', Boolean(cfg.cursorGlow));
     syncToggle('agy-ru-opt-typingsparks', Boolean(cfg.typingSparks));
+    syncToggle('agy-ru-opt-tokens', cfg.promptTokens !== false);
+    syncToggle('agy-ru-opt-cmdshield', cfg.commandShield !== false);
+    syncToggle('agy-ru-opt-privacy', Boolean(cfg.privacyCurtain));
     syncToggle('agy-ru-opt-autohide', Boolean(cfg.autoHidePill));
 
     const curTheme = cfg.theme || 'default';
@@ -690,6 +699,7 @@ function buildSettingsPanel() {
         : [
             { id: 'none', label: 'Нет', hint: 'Чистый фон' },
             { id: 'optical-prism', label: 'Призма-матрица', hint: 'Матрица и аура' },
+            { id: 'neural-matrix', label: 'Нейро-матрица', hint: 'Живой ритм ИИ' },
             { id: 'prism-waves', label: 'Жидкая призма', hint: 'Шёлковый неон' },
             { id: 'deep-nebula', label: 'Космос 4K', hint: 'Туманность' },
             { id: 'synth-grid', label: 'Кибер-горизонт', hint: 'Неоновая сетка' },
@@ -699,7 +709,9 @@ function buildSettingsPanel() {
         const card = document.createElement('button');
         card.type = 'button';
         card.id = `agy-ru-wp-${wp.id}`;
-        card.className = `agy-p-fx-card agy-p-wp-preview-${wp.id}`;
+        card.className = wp.id === 'custom'
+            ? `agy-p-fx-card agy-p-fx-card-full agy-p-wp-preview-${wp.id}`
+            : `agy-p-fx-card agy-p-wp-preview-${wp.id}`;
         card.setAttribute('data-set-wallpaper', wp.id);
         card.setAttribute('aria-pressed', 'false');
 
@@ -1103,6 +1115,30 @@ function buildSettingsPanel() {
         'Секрет-щит',
         'Предупреждать о ключах и токенах в промпте',
         () => updateAgySettings({ secretGuard: !getAgySettings().secretGuard }, true)
+    );
+
+    addSwitchRow(
+        chatPane,
+        'agy-ru-opt-cmdshield',
+        'Щит опасных команд ИИ',
+        'Подсвечивать рискованные команды в блоках кода',
+        () => updateAgySettings({ commandShield: getAgySettings().commandShield === false }, true)
+    );
+
+    addSwitchRow(
+        chatPane,
+        'agy-ru-opt-tokens',
+        'Токенометр промпта',
+        'Оценка токенов и сжатие шумных логов в 1 клик',
+        () => updateAgySettings({ promptTokens: getAgySettings().promptTokens === false }, true)
+    );
+
+    addSwitchRow(
+        chatPane,
+        'agy-ru-opt-privacy',
+        'Шторка приватности',
+        'Alt+Shift+H — размыть пути, ключи, IP и email',
+        () => updateAgySettings({ privacyCurtain: !getAgySettings().privacyCurtain }, true)
     );
 
     addSwitchRow(
@@ -1601,7 +1637,8 @@ function mountLangSwitcherUi() {
     cursor: pointer;
     transition: border-color 0.16s ease, background 0.16s ease, transform 0.2s ease-out, box-shadow 0.16s ease;
 }
-#antigravity-ru-panel .agy-p-theme-card-full {
+#antigravity-ru-panel .agy-p-theme-card-full,
+#antigravity-ru-panel .agy-p-fx-card-full {
     grid-column: 1 / -1;
 }
 #antigravity-ru-panel .agy-p-theme-card:hover,
@@ -1669,6 +1706,14 @@ function mountLangSwitcherUi() {
         radial-gradient(circle at 64% 68%, rgba(255, 255, 255, 0.85) 0 1.2px, transparent 2px),
         radial-gradient(ellipse at 50% 100%, rgba(var(--agy-accent-rgb), 0.85) 0%, rgba(34, 211, 238, 0.32) 48%, transparent 78%),
         #07080d;
+}
+#antigravity-ru-panel .agy-p-wp-preview-neural-matrix .agy-p-fx-orb {
+    background:
+        linear-gradient(180deg, transparent 10%, rgba(52, 211, 153, 0.95) 75%, #d1fae5 82%, transparent 86%) 24% 0 / 2px 100% no-repeat,
+        linear-gradient(180deg, transparent 24%, rgba(34, 211, 238, 0.92) 66%, #cffafe 74%, transparent 78%) 52% 0 / 2px 100% no-repeat,
+        linear-gradient(180deg, transparent 6%, rgba(167, 139, 250, 0.88) 54%, #ede9fe 60%, transparent 65%) 78% 0 / 2px 100% no-repeat,
+        radial-gradient(ellipse at 50% 100%, rgba(16, 185, 129, 0.45) 0%, transparent 72%),
+        #050a0b;
 }
 #antigravity-ru-panel .agy-p-wp-preview-prism-waves .agy-p-fx-orb {
     background:

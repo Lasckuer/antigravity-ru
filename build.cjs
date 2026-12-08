@@ -39,6 +39,9 @@ const MODULES = [
     'zen-ui.js',
     'visual-fx.js',
     'secret-guard.js',
+    'neural-pulse.js',
+    'prompt-meter.js',
+    'privacy-shield.js',
     'ui-switcher.js',
     'dev-collector.js',
     'boot.js'

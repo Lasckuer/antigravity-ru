@@ -96,7 +96,7 @@ let secretGuardScanTimer = null;
 
 function isChatComposerTarget(el) {
     if (!el || el.nodeType !== 1) return false;
-    if (el.closest && el.closest('#antigravity-ru-switcher-wrap, #antigravity-ru-panel, #antigravity-ru-collector, #antigravity-ru-secret-banner, .monaco-editor, .xterm, .terminal-container')) {
+    if (el.closest && el.closest('#antigravity-ru-switcher-wrap, #antigravity-ru-panel, #antigravity-ru-collector, #antigravity-ru-secret-banner, #antigravity-ru-pulse-hud, #antigravity-ru-token-meter, #antigravity-ru-privacy-pill, .monaco-editor, .xterm, .terminal-container')) {
         return false;
     }
     if (el.tagName === 'TEXTAREA') return true;

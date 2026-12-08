@@ -1,15 +1,20 @@
 <div align="center">
 
-# 🇷🇺 Antigravity RU
+<img src="./assets/logo.svg" width="96" height="96" alt="Antigravity RU Logo" />
 
-**Чистый локальный русификатор и UX-инструменты для Google Antigravity 2.0**  
-*(Windows · macOS · Linux · 0 телеметрии · 0 открытых портов)*
+# Antigravity RU
+
+**Локальный русификатор, живые оптические фоны, темы и Секрет-щит для Google Antigravity 2.0**
+
+Призма-матрица · Wallpaper Mode и 5 тем · Светлячки и Созвездия · Dev-русский · Секрет-щит · Автообновление по SHA-256
+
+[**Быстрый старт**](#-быстрый-старт-в-1-команду) · [**Возможности**](#-все-возможности) · [**Горячие клавиши**](#-горячие-клавиши) · [**Безопасность**](#-принципы-безопасности) · [**Changelog**](./CHANGELOG.md) · [**Релизы**](https://github.com/Lasckuer/antigravity-ru/releases)
 
 [![Mentioned in Awesome Antigravity Plugins](https://img.shields.io/badge/Awesome-Antigravity%20Plugins-6366f1?style=flat-square&logo=google&logoColor=white)](https://github.com/biTQ-m/awesome-antigravity-plugins)
 [![Release](https://img.shields.io/github/v/release/Lasckuer/antigravity-ru?style=flat-square&color=1a73e8)](https://github.com/Lasckuer/antigravity-ru/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/Lasckuer/antigravity-ru/ci.yml?style=flat-square&label=tests)](https://github.com/Lasckuer/antigravity-ru/actions/workflows/ci.yml)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-1e293b?style=flat-square)](#-быстрый-старт-в-1-команду)
-[![Zero Telemetry](https://img.shields.io/badge/IDE%20network-0%20requests-16a34a?style=flat-square)](#-принципы-безопасности)
+[![Zero Telemetry](https://img.shields.io/badge/telemetry-0%20%7C%20ports%200-16a34a?style=flat-square)](#-принципы-безопасности)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](./LICENSE)
 
 <br />
@@ -129,7 +134,7 @@ npm run patch:restart
 
 ```text
 antigravity-ru/
-├── assets/               # Скриншоты UI и карточка Social Preview (1280×640)
+├── assets/               # Логотип (logo.svg), демо-ролик (demo-hero.webp), скриншоты и Social Preview
 ├── src/
 │   ├── settings.js       # 3-уровневое хранилище настроек, JSON экспорт/импорт и Dev-русский
 │   ├── core.js           # Ядро перевода, защита прототипа (Object.create(null)), кэш regex

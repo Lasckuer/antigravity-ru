@@ -85,7 +85,7 @@ curl -fsSL https://github.com/Lasckuer/antigravity-ru/releases/latest/download/i
 ## 🔒 Принципы безопасности
 
 - ❌ **Нет** локального HTTP-сервера, фоновых демонов, CDP-портов и открытых сокетов (`127.0.0.1:*`)
-- ❌ **Нет** сетевых запросов, телеметрии, `fetch`/`WebSocket` и `eval` / `new Function` внутри IDE (`dist/ru-localization.js`) — проверяется автотестом в CI
+- ❌ **Нет** телеметрии, `fetch`/`WebSocket` и `eval` / `new Function` внутри UI-бандла (`dist/ru-localization.js`) — проверяется автотестом в CI; опциональная проверка новых релизов обращается только к `api.github.com` (отключается тумблером в настройках)
 - ✅ Единственная зависимость — [`@electron/asar`](https://www.npmjs.com/package/@electron/asar)
 - ✅ Атомарная замена `app.asar` с сохранением `app.asar.unpacked`, проверка синтаксиса через V8 `vm.Script` до упаковки и верификация `SHA256SUMS.txt` при установке/обновлении
 

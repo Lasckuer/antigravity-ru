@@ -144,6 +144,187 @@ function toggleSettingsPanel() {
     if (nextOpen) syncSettingsPanelUi();
 }
 
+const AGY_UPDATE_POLL_MS = 30 * 60 * 1000;
+const agyUpdateState = {
+    status: 'idle', // 'idle' | 'checking' | 'up-to-date' | 'available' | 'installing' | 'error'
+    hasUpdate: false,
+    latestTag: '',
+    latestVersion: '',
+    releaseUrl: 'https://github.com/Lasckuer/antigravity-ru/releases/latest',
+    canSelfUpdate: false,
+    isDevRepo: false,
+    error: ''
+};
+let agyUpdateResetTimer = null;
+let agyUpdatePollTimer = null;
+
+function syncUpdaterUi() {
+    if (typeof document === 'undefined') return;
+    const checkBtn = document.getElementById('agy-ru-check-update');
+    const updBtn = document.getElementById('agy-ru-update-btn');
+    const gearBtn = document.getElementById('antigravity-ru-gear');
+
+    if (gearBtn) {
+        gearBtn.setAttribute('data-has-update', agyUpdateState.hasUpdate ? '1' : '0');
+        const verSuffix = typeof AGY_RU_VERSION === 'string' && AGY_RU_VERSION ? ` (v${AGY_RU_VERSION})` : '';
+        gearBtn.title = agyUpdateState.hasUpdate && agyUpdateState.latestTag
+            ? `Настройки Antigravity RU${verSuffix} — доступно обновление ${agyUpdateState.latestTag}`
+            : `Настройки Antigravity RU${verSuffix}`;
+    }
+
+    if (updBtn) {
+        if (agyUpdateState.hasUpdate && agyUpdateState.latestTag) {
+            updBtn.style.display = 'inline-flex';
+            if (agyUpdateState.status === 'installing') {
+                updBtn.textContent = 'Обновление…';
+                updBtn.disabled = true;
+            } else {
+                updBtn.textContent = `↑ ${agyUpdateState.latestTag}`;
+                updBtn.disabled = false;
+                updBtn.title = agyUpdateState.canSelfUpdate
+                    ? `Доступна новая версия ${agyUpdateState.latestTag} — нажмите, чтобы обновить и перезапустить`
+                    : `Доступна новая версия ${agyUpdateState.latestTag} — открыть релиз на GitHub`;
+            }
+        } else {
+            updBtn.style.display = 'none';
+            updBtn.disabled = false;
+        }
+    }
+
+    if (checkBtn) {
+        checkBtn.style.display = agyUpdateState.hasUpdate ? 'none' : 'inline-flex';
+        checkBtn.setAttribute('data-state', agyUpdateState.status);
+        if (agyUpdateState.status === 'checking') {
+            checkBtn.textContent = '↻';
+            checkBtn.title = 'Проверка обновлений на GitHub…';
+            checkBtn.disabled = true;
+        } else if (agyUpdateState.status === 'up-to-date') {
+            checkBtn.textContent = '✓';
+            checkBtn.title = 'Установлена последняя версия';
+            checkBtn.disabled = false;
+        } else if (agyUpdateState.status === 'error') {
+            checkBtn.textContent = '!';
+            checkBtn.title = agyUpdateState.error || 'Не удалось проверить обновления';
+            checkBtn.disabled = false;
+        } else {
+            checkBtn.textContent = '↻';
+            checkBtn.title = 'Проверить обновления на GitHub';
+            checkBtn.disabled = false;
+        }
+    }
+}
+
+async function checkForAgyUpdates(opts) {
+    const force = Boolean(opts && opts.force);
+    const manual = Boolean(opts && opts.manual);
+    const bridge = typeof window !== 'undefined' ? window.__antigravity_ru_updater : null;
+    if (!bridge || typeof bridge.check !== 'function') {
+        if (manual) {
+            agyUpdateState.status = 'error';
+            agyUpdateState.error = 'Перепатчите IDE для проверки обновлений';
+            syncUpdaterUi();
+            clearTimeout(agyUpdateResetTimer);
+            agyUpdateResetTimer = setTimeout(() => {
+                if (agyUpdateState.status === 'error') {
+                    agyUpdateState.status = 'idle';
+                    syncUpdaterUi();
+                }
+            }, 3000);
+        }
+        return { ok: false, unavailable: true };
+    }
+
+    if (agyUpdateState.status === 'checking' || agyUpdateState.status === 'installing') {
+        return { ok: false, busy: true };
+    }
+
+    agyUpdateState.status = 'checking';
+    agyUpdateState.error = '';
+    syncUpdaterUi();
+
+    try {
+        const res = await bridge.check({ force });
+        if (res && res.ok) {
+            agyUpdateState.hasUpdate = Boolean(res.hasUpdate);
+            agyUpdateState.latestTag = res.latestTag || '';
+            agyUpdateState.latestVersion = res.latestVersion || '';
+            if (res.releaseUrl) agyUpdateState.releaseUrl = res.releaseUrl;
+            agyUpdateState.canSelfUpdate = Boolean(res.canSelfUpdate);
+            agyUpdateState.isDevRepo = Boolean(res.isDevRepo);
+            agyUpdateState.status = res.hasUpdate ? 'available' : (manual ? 'up-to-date' : 'idle');
+            syncUpdaterUi();
+            if (!res.hasUpdate && manual) {
+                clearTimeout(agyUpdateResetTimer);
+                agyUpdateResetTimer = setTimeout(() => {
+                    if (agyUpdateState.status === 'up-to-date') {
+                        agyUpdateState.status = 'idle';
+                        syncUpdaterUi();
+                    }
+                }, 3200);
+            }
+            return res;
+        }
+        agyUpdateState.status = manual ? 'error' : 'idle';
+        agyUpdateState.error = (res && res.error) || 'Не удалось проверить обновления';
+        syncUpdaterUi();
+        if (manual) {
+            clearTimeout(agyUpdateResetTimer);
+            agyUpdateResetTimer = setTimeout(() => {
+                if (agyUpdateState.status === 'error') {
+                    agyUpdateState.status = 'idle';
+                    syncUpdaterUi();
+                }
+            }, 3000);
+        }
+        return res || { ok: false };
+    } catch (err) {
+        agyUpdateState.status = manual ? 'error' : 'idle';
+        agyUpdateState.error = (err && err.message) || 'Нет подключения к GitHub';
+        syncUpdaterUi();
+        if (manual) {
+            clearTimeout(agyUpdateResetTimer);
+            agyUpdateResetTimer = setTimeout(() => {
+                if (agyUpdateState.status === 'error') {
+                    agyUpdateState.status = 'idle';
+                    syncUpdaterUi();
+                }
+            }, 3000);
+        }
+        return { ok: false, error: agyUpdateState.error };
+    }
+}
+
+async function triggerAgyUpdateInstall() {
+    const bridge = typeof window !== 'undefined' ? window.__antigravity_ru_updater : null;
+    const updBtn = typeof document !== 'undefined' ? document.getElementById('agy-ru-update-btn') : null;
+    if (!bridge || typeof bridge.install !== 'function') return { ok: false };
+
+    agyUpdateState.status = 'installing';
+    syncUpdaterUi();
+    try {
+        const res = await bridge.install(agyUpdateState.latestTag);
+        if (res && res.ok) {
+            if (updBtn) updBtn.textContent = 'Перезапуск…';
+            return res;
+        }
+        // Local .git dev repo or missing update.cjs -> open GitHub Release page cleanly
+        if (typeof bridge.openRelease === 'function') {
+            await bridge.openRelease((res && res.releaseUrl) || agyUpdateState.releaseUrl);
+        }
+        agyUpdateState.status = 'available';
+        syncUpdaterUi();
+        if (updBtn) {
+            updBtn.textContent = 'Релиз ↗';
+            setTimeout(() => syncUpdaterUi(), 2200);
+        }
+        return res || { ok: false };
+    } catch {
+        agyUpdateState.status = 'available';
+        syncUpdaterUi();
+        return { ok: false };
+    }
+}
+
 function syncSettingsPanelUi() {
     if (typeof document === 'undefined') return;
     updateLangSwitcherPill();
@@ -160,6 +341,7 @@ function syncSettingsPanelUi() {
     };
 
     syncToggle('agy-ru-opt-devru', Boolean(cfg.devRussian));
+    syncToggle('agy-ru-opt-autoupdate', cfg.autoCheckUpdates !== false);
     syncToggle('agy-ru-opt-secret', cfg.secretGuard !== false);
     syncToggle('agy-ru-opt-upgrade', Boolean(cfg.hideUpgradeBanner));
     syncToggle('agy-ru-opt-ligatures', cfg.codeLigatures !== false);
@@ -268,6 +450,8 @@ function syncSettingsPanelUi() {
         const b = langButtons[i];
         b.setAttribute('data-active', b.getAttribute('data-set-lang') === curLang ? '1' : '0');
     }
+
+    syncUpdaterUi();
 }
 
 function buildSettingsPanel() {
@@ -295,6 +479,31 @@ function buildSettingsPanel() {
         verBadge.title = 'Версия Antigravity RU';
         titleWrap.appendChild(verBadge);
     }
+    const checkUpdBtn = document.createElement('button');
+    checkUpdBtn.type = 'button';
+    checkUpdBtn.id = 'agy-ru-check-update';
+    checkUpdBtn.className = 'agy-p-upd-check';
+    checkUpdBtn.textContent = '↻';
+    checkUpdBtn.title = 'Проверить обновления на GitHub';
+    checkUpdBtn.setAttribute('aria-label', 'Проверить обновления');
+    checkUpdBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        checkForAgyUpdates({ force: true, manual: true });
+    });
+    titleWrap.appendChild(checkUpdBtn);
+
+    const updBtn = document.createElement('button');
+    updBtn.type = 'button';
+    updBtn.id = 'agy-ru-update-btn';
+    updBtn.className = 'agy-p-upd-btn';
+    updBtn.style.display = 'none';
+    updBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        triggerAgyUpdateInstall();
+    });
+    titleWrap.appendChild(updBtn);
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
     closeBtn.className = 'agy-p-close';
@@ -440,6 +649,14 @@ function buildSettingsPanel() {
         'Dev-русский',
         'Оставлять Commit/Push/Branch/Workspace на EN',
         () => updateAgySettings({ devRussian: !getAgySettings().devRussian }, true)
+    );
+
+    addSwitchRow(
+        langPane,
+        'agy-ru-opt-autoupdate',
+        'Автопроверка обновлений',
+        'Проверять новые релизы на GitHub раз в 30 мин',
+        () => updateAgySettings({ autoCheckUpdates: getAgySettings().autoCheckUpdates === false }, true)
     );
 
     // --- Tab 2: Фон (Обои, тема, акцент) ---
@@ -1048,7 +1265,10 @@ function mountLangSwitcherUi() {
             close: closeSettingsPanel,
             toggle: toggleSettingsPanel,
             setTab: (id) => setActiveSettingsTab(id, false),
-            getTab: () => activeSettingsTab
+            getTab: () => activeSettingsTab,
+            checkUpdates: (force) => checkForAgyUpdates({ force: Boolean(force), manual: true }),
+            installUpdate: triggerAgyUpdateInstall,
+            getUpdateState: () => Object.assign({}, agyUpdateState)
         };
     }
 
@@ -1116,10 +1336,22 @@ function mountLangSwitcherUi() {
     color: #bdc1c6;
 }
 #antigravity-ru-gear {
+    position: relative;
     padding: 0 7px 0 5px;
     border-left: 1px solid rgba(255, 255, 255, 0.12);
     font-size: 12px;
     color: #9aa0a6;
+}
+#antigravity-ru-gear[data-has-update="1"]::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    right: 4px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #34d399;
+    box-shadow: 0 0 6px rgba(52, 211, 153, 0.9);
 }
 #antigravity-ru-gear:hover {
     color: var(--agy-accent);
@@ -1189,6 +1421,71 @@ function mountLangSwitcherUi() {
     border-radius: 999px;
     padding: 1px 7px;
     line-height: 1.45;
+}
+#antigravity-ru-panel .agy-p-upd-check {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.05);
+    color: #9aa0a6;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 0;
+    transition: color 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+}
+#antigravity-ru-panel .agy-p-upd-check:hover {
+    color: var(--agy-accent);
+    border-color: rgba(var(--agy-accent-rgb), 0.45);
+    background: rgba(var(--agy-accent-rgb), 0.14);
+}
+#antigravity-ru-panel .agy-p-upd-check[data-state="up-to-date"] {
+    color: #34d399;
+    border-color: rgba(52, 211, 153, 0.45);
+    background: rgba(52, 211, 153, 0.12);
+}
+#antigravity-ru-panel .agy-p-upd-check[data-state="error"] {
+    color: #f28b82;
+    border-color: rgba(242, 139, 130, 0.45);
+}
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes agy-ru-upd-spin {
+        to { transform: rotate(360deg); }
+    }
+    #antigravity-ru-panel .agy-p-upd-check[data-state="checking"] {
+        color: var(--agy-accent);
+        animation: agy-ru-upd-spin 0.85s linear infinite;
+    }
+}
+#antigravity-ru-panel .agy-p-upd-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 20px;
+    padding: 0 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(52, 211, 153, 0.55);
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(var(--agy-accent-rgb), 0.26));
+    color: #ecfdf5;
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 0 12px rgba(52, 211, 153, 0.24);
+    transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.15s ease;
+}
+#antigravity-ru-panel .agy-p-upd-btn:hover:not(:disabled) {
+    filter: brightness(1.12);
+    transform: translateY(-1px);
+    box-shadow: 0 0 16px rgba(52, 211, 153, 0.4);
+}
+#antigravity-ru-panel .agy-p-upd-btn:disabled {
+    opacity: 0.7;
+    cursor: default;
 }
 #antigravity-ru-panel .agy-p-close {
     border: none;
@@ -1658,4 +1955,19 @@ function mountLangSwitcherUi() {
     }
 
     syncSettingsPanelUi();
+
+    // Schedule non-blocking GitHub release checks via allowlisted Electron main-process bridge
+    if (!agyUpdatePollTimer && typeof window !== 'undefined' && window.__antigravity_ru_updater) {
+        setTimeout(() => {
+            if (typeof getAgySettings === 'function' && getAgySettings().autoCheckUpdates !== false) {
+                checkForAgyUpdates({ force: false, manual: false });
+            }
+        }, 4000);
+        agyUpdatePollTimer = setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden) return;
+            if (typeof getAgySettings === 'function' && getAgySettings().autoCheckUpdates !== false) {
+                checkForAgyUpdates({ force: false, manual: false });
+            }
+        }, AGY_UPDATE_POLL_MS);
+    }
 }

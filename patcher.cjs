@@ -46,6 +46,142 @@ const BEGIN_INJECT_MARKER = '// BEGIN ANTIGRAVITY RU LOCALIZATION';
 const END_INJECT_MARKER = '// END ANTIGRAVITY RU LOCALIZATION';
 const LEGACY_INJECT_MARKER = '// BEGIN ANTIGRAVITY TRANSLATION INJECTION';
 
+const BEGIN_UPDATER_IPC_MARKER = '// BEGIN ANTIGRAVITY RU UPDATER IPC';
+const END_UPDATER_IPC_MARKER = '// END ANTIGRAVITY RU UPDATER IPC';
+
+function buildUpdaterIpcBlock(currentVersion, installDir, nodeBin) {
+    const safeVer = String(currentVersion || '0.0.0').trim();
+    const safeDir = String(installDir || ROOT);
+    const safeNode = String(nodeBin || process.execPath || 'node');
+    return `
+${BEGIN_UPDATER_IPC_MARKER}
+if (!global.__antigravity_ru_updater_ipc_registered) {
+    global.__antigravity_ru_updater_ipc_registered = true;
+    try {
+        const __agElectron = require('electron');
+        const __agFs = require('fs');
+        const __agHttps = require('https');
+        const __agPath = require('path');
+        const __agCp = require('child_process');
+        const __AG_CURRENT_VER = ${JSON.stringify(safeVer)};
+        const __AG_INSTALL_DIR = ${JSON.stringify(safeDir)};
+        const __AG_NODE_BIN = ${JSON.stringify(safeNode)};
+        const __AG_RELEASES_API = 'https://api.github.com/repos/Lasckuer/antigravity-ru/releases/latest';
+        const __AG_RELEASES_PREFIX = 'https://github.com/Lasckuer/antigravity-ru/releases';
+        const __AG_TAG_RE = /^v\\d+\\.\\d+\\.\\d+$/;
+        const __AG_CACHE_TTL_MS = 30 * 60 * 1000;
+        let __agCache = null;
+
+        const __agParseVer = (v) => {
+            const m = String(v || '').trim().replace(/^v/i, '').match(/^(\\d+)\\.(\\d+)\\.(\\d+)$/);
+            return m ? [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10)] : null;
+        };
+        const __agCompareVer = (a, b) => {
+            const pa = __agParseVer(a);
+            const pb = __agParseVer(b);
+            if (!pa || !pb) return 0;
+            for (let i = 0; i < 3; i++) {
+                if (pa[i] !== pb[i]) return pa[i] > pb[i] ? 1 : -1;
+            }
+            return 0;
+        };
+        const __agFetchLatestRelease = () => new Promise((resolve, reject) => {
+            const req = __agHttps.get(__AG_RELEASES_API, {
+                headers: {
+                    'User-Agent': 'antigravity-ru-updater/' + __AG_CURRENT_VER,
+                    'Accept': 'application/vnd.github+json'
+                },
+                timeout: 5000
+            }, (res) => {
+                let raw = '';
+                res.setEncoding('utf8');
+                res.on('data', (chunk) => { if (raw.length < 131072) raw += chunk; });
+                res.on('end', () => {
+                    if (res.statusCode !== 200) {
+                        reject(new Error('GitHub HTTP ' + res.statusCode));
+                        return;
+                    }
+                    try { resolve(JSON.parse(raw)); } catch (e) { reject(e); }
+                });
+            });
+            req.on('timeout', () => { req.destroy(new Error('Timeout')); });
+            req.on('error', reject);
+        });
+
+        __agElectron.ipcMain.handle('antigravity-ru:check-update', async (_ev, opts) => {
+            const force = Boolean(opts && opts.force);
+            const now = Date.now();
+            if (!force && __agCache && (now - __agCache.checkedAtMs) < __AG_CACHE_TTL_MS) {
+                return __agCache.result;
+            }
+            const updateScript = __agPath.join(__AG_INSTALL_DIR, 'update.cjs');
+            const isDevRepo = __agFs.existsSync(__agPath.join(__AG_INSTALL_DIR, '.git'));
+            const canSelfUpdate = __agFs.existsSync(updateScript) && !isDevRepo;
+            try {
+                const data = await __agFetchLatestRelease();
+                const tag = typeof data.tag_name === 'string' ? data.tag_name.trim() : '';
+                if (!__AG_TAG_RE.test(tag)) {
+                    return { ok: false, error: 'Invalid release tag' };
+                }
+                const latestVersion = tag.replace(/^v/i, '');
+                const hasUpdate = __agCompareVer(latestVersion, __AG_CURRENT_VER) > 0;
+                const htmlUrl = typeof data.html_url === 'string' && data.html_url.startsWith(__AG_RELEASES_PREFIX)
+                    ? data.html_url
+                    : (__AG_RELEASES_PREFIX + '/tag/' + tag);
+                const result = {
+                    ok: true,
+                    currentVersion: __AG_CURRENT_VER,
+                    latestVersion,
+                    latestTag: tag,
+                    hasUpdate,
+                    releaseUrl: htmlUrl,
+                    canSelfUpdate,
+                    isDevRepo
+                };
+                __agCache = { checkedAtMs: now, result };
+                return result;
+            } catch (err) {
+                return { ok: false, error: (err && err.message) || 'Network error' };
+            }
+        });
+
+        __agElectron.ipcMain.handle('antigravity-ru:install-update', async (_ev, opts) => {
+            const rawTag = opts && typeof opts.tag === 'string' ? opts.tag.trim() : '';
+            const safeTag = __AG_TAG_RE.test(rawTag) ? rawTag : '';
+            const releaseUrl = safeTag ? (__AG_RELEASES_PREFIX + '/tag/' + safeTag) : (__AG_RELEASES_PREFIX + '/latest');
+            const updateScript = __agPath.join(__AG_INSTALL_DIR, 'update.cjs');
+            if (__agFs.existsSync(__agPath.join(__AG_INSTALL_DIR, '.git'))) {
+                return { ok: false, devRepo: true, releaseUrl, error: 'Local git repository' };
+            }
+            if (!__agFs.existsSync(updateScript)) {
+                return { ok: false, missingScript: true, releaseUrl, error: 'update.cjs not found' };
+            }
+            const nodeCmd = __agFs.existsSync(__AG_NODE_BIN) ? __AG_NODE_BIN : 'node';
+            const args = safeTag ? [updateScript, '--tag', safeTag] : [updateScript];
+            const child = __agCp.spawn(nodeCmd, args, {
+                cwd: __AG_INSTALL_DIR,
+                detached: true,
+                windowsHide: true,
+                stdio: 'ignore'
+            });
+            child.unref();
+            return { ok: true, started: true, tag: safeTag || 'latest', releaseUrl };
+        });
+
+        __agElectron.ipcMain.handle('antigravity-ru:open-release', async (_ev, opts) => {
+            const rawUrl = opts && typeof opts.url === 'string' ? opts.url.trim() : '';
+            const safeUrl = rawUrl.startsWith(__AG_RELEASES_PREFIX) ? rawUrl : (__AG_RELEASES_PREFIX + '/latest');
+            await __agElectron.shell.openExternal(safeUrl);
+            return { ok: true };
+        });
+    } catch (err) {
+        console.error('[antigravity-ru] Updater IPC init error:', err);
+    }
+}
+${END_UPDATER_IPC_MARKER}
+`;
+}
+
 // Pure ASCII (\uXXXX) context menu map: immune to codepage issues on Windows
 const CONTEXT_MENU_RU = {
     'cut': '\u0412\u044b\u0440\u0435\u0437\u0430\u0442\u044c',
@@ -607,6 +743,12 @@ if (!window.__antigravity_ru_initialized) {
                 } catch { return false; }
             }
         };
+        // Strictly allowlisted GitHub Releases update checker/installer bridge (runs in main process, zero arbitrary exec)
+        window.__antigravity_ru_updater = {
+            check: (opts) => electron_1.ipcRenderer.invoke('antigravity-ru:check-update', { force: Boolean(opts && opts.force) }),
+            install: (tag) => electron_1.ipcRenderer.invoke('antigravity-ru:install-update', { tag: typeof tag === 'string' ? tag : '' }),
+            openRelease: (url) => electron_1.ipcRenderer.invoke('antigravity-ru:open-release', { url: typeof url === 'string' ? url : '' })
+        };
 ${bundleCode}
     } catch (e) {
         console.error('[antigravity-ru] Localization error:', e);
@@ -762,6 +904,13 @@ function buildContextMenuTemplate(items, onSelect) {`;
         code = code.replace(/title:\s*['"]Open workspace['"],/g, "title: 'Открыть рабочую область',");
         code = code.replace(/title:\s*['"]Open workspaces['"],/g, "title: 'Открыть рабочие области',");
         code = code.replace(/title:\s*['"]Select Download Folder['"],/g, "title: 'Выберите папку для загрузок',");
+        code = code.replace(/\s*\/\/ BEGIN ANTIGRAVITY RU UPDATER IPC[\s\S]*?\/\/ END ANTIGRAVITY RU UPDATER IPC\s*/g, '\n');
+        let localPkgVer = '0.0.0';
+        try {
+            const p = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+            if (p && typeof p.version === 'string') localPkgVer = p.version.trim();
+        } catch {}
+        code = code + '\n' + buildUpdaterIpcBlock(localPkgVer, ROOT, process.execPath);
         fs.writeFileSync(ipcPath, code, 'utf8');
         validatedFiles.push(ipcPath);
     }
@@ -1214,6 +1363,7 @@ module.exports = {
     resolveLaunchCommand,
     launchAntigravityDetached,
     syncWindowsShortcuts,
+    buildUpdaterIpcBlock,
     extractAsarWithUnpacked,
     ensurePatched,
     runPatch,

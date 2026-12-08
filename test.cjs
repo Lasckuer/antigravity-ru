@@ -662,7 +662,8 @@ test('settings & language persist across IDE restarts with new random localhost 
         composerGlow: false,
         cursorGlow: false,
         typingSparks: false,
-        autoHidePill: false
+        autoHidePill: false,
+        autoCheckUpdates: true
     };
     assert.deepStrictEqual(
         JSON.parse(JSON.stringify(s2.__antigravity_ru_settings.get())),
@@ -891,6 +892,87 @@ test('all CLI scripts have valid JS syntax', () => {
 });
 
 async function runAsyncTests() {
+    // 1. In-panel update button & Electron updater IPC block
+    {
+        const { buildUpdaterIpcBlock } = require('./patcher.cjs');
+        const ipcCode = buildUpdaterIpcBlock('1.6.0', __dirname, process.execPath);
+        new vm.Script(ipcCode, { filename: 'updater-ipc.js' });
+        assert.ok(ipcCode.includes('https://api.github.com/repos/Lasckuer/antigravity-ru/releases/latest'));
+        assert.ok(ipcCode.includes('antigravity-ru:check-update'));
+        assert.ok(ipcCode.includes('antigravity-ru:install-update'));
+
+        const s = createSandboxWindow();
+        const checkBtn = s.__elementsById.get('agy-ru-check-update');
+        const updBtn = s.__elementsById.get('agy-ru-update-btn');
+        const gearBtn = s.__elementsById.get('antigravity-ru-gear');
+        const autoToggle = s.__elementsById.get('agy-ru-opt-autoupdate');
+        assert.ok(checkBtn && updBtn && gearBtn && autoToggle, 'updater UI controls should be mounted');
+        assert.strictEqual(updBtn.style.display, 'none');
+
+        let installedTag = null;
+        let openedUrl = null;
+        s.__antigravity_ru_updater = {
+            check: async () => ({
+                ok: true,
+                currentVersion: '1.6.0',
+                latestVersion: '1.6.0',
+                latestTag: 'v1.6.0',
+                hasUpdate: false,
+                releaseUrl: 'https://github.com/Lasckuer/antigravity-ru/releases/tag/v1.6.0',
+                canSelfUpdate: true,
+                isDevRepo: false
+            }),
+            install: async (tag) => {
+                installedTag = tag;
+                return { ok: true, started: true, tag };
+            },
+            openRelease: async (url) => {
+                openedUrl = url;
+                return { ok: true };
+            }
+        };
+
+        const upRes = await s.__antigravity_ru_panel.checkUpdates(true);
+        assert.strictEqual(upRes.hasUpdate, false);
+        assert.strictEqual(checkBtn.textContent, '✓');
+        assert.strictEqual(gearBtn.getAttribute('data-has-update'), '0');
+        assert.strictEqual(updBtn.style.display, 'none');
+
+        s.__antigravity_ru_updater.check = async () => ({
+            ok: true,
+            currentVersion: '1.6.0',
+            latestVersion: '1.7.0',
+            latestTag: 'v1.7.0',
+            hasUpdate: true,
+            releaseUrl: 'https://github.com/Lasckuer/antigravity-ru/releases/tag/v1.7.0',
+            canSelfUpdate: true,
+            isDevRepo: false
+        });
+        const availRes = await s.__antigravity_ru_panel.checkUpdates(true);
+        assert.strictEqual(availRes.hasUpdate, true);
+        assert.strictEqual(updBtn.style.display, 'inline-flex');
+        assert.strictEqual(updBtn.textContent, '↑ v1.7.0');
+        assert.strictEqual(checkBtn.style.display, 'none');
+        assert.strictEqual(gearBtn.getAttribute('data-has-update'), '1');
+
+        await s.__antigravity_ru_panel.installUpdate();
+        assert.strictEqual(installedTag, 'v1.7.0');
+        assert.strictEqual(updBtn.textContent, 'Перезапуск…');
+
+        s.__antigravity_ru_updater.install = async () => ({
+            ok: false,
+            devRepo: true,
+            releaseUrl: 'https://github.com/Lasckuer/antigravity-ru/releases/tag/v1.7.0'
+        });
+        await s.__antigravity_ru_panel.installUpdate();
+        assert.strictEqual(openedUrl, 'https://github.com/Lasckuer/antigravity-ru/releases/tag/v1.7.0');
+
+        autoToggle.click();
+        assert.strictEqual(s.__antigravity_ru_settings.get().autoCheckUpdates, false);
+        passed++;
+        console.log('  PASS  in-panel update button & Electron updater IPC block validate syntax, show ↑ vX.Y.Z badge, and invoke verified updater');
+    }
+
     const asar = require('@electron/asar');
     const { extractAsarWithUnpacked } = require('./patcher.cjs');
     const tmpBase = path.join(__dirname, `temp_test_bak_${process.pid}`);

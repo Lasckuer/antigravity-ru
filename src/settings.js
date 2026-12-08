@@ -25,7 +25,8 @@ const AGY_DEFAULT_SETTINGS = Object.freeze({
     composerGlow: false,
     cursorGlow: false,
     typingSparks: false,
-    autoHidePill: false
+    autoHidePill: false,
+    autoCheckUpdates: true
 });
 
 const VALID_FONT_SCALES = new Set(['90', '100', '110', '120']);
@@ -154,7 +155,8 @@ function sanitizeAgySettings(raw) {
         composerGlow: Boolean(src.composerGlow),
         cursorGlow: Boolean(src.cursorGlow),
         typingSparks: Boolean(src.typingSparks),
-        autoHidePill: Boolean(src.autoHidePill)
+        autoHidePill: Boolean(src.autoHidePill),
+        autoCheckUpdates: src.autoCheckUpdates === undefined ? true : Boolean(src.autoCheckUpdates)
     };
 }
 

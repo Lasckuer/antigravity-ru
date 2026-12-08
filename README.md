@@ -16,7 +16,7 @@
 
 <img src="./assets/demo-hero.webp" width="100%" alt="Демо Antigravity RU — Призма-матрица, стеклянная панель, Жидкая призма, Светлячки, Созвездия и Секрет-щит" />
 
-<sub><i>Живой ролик записан напрямую из бандла Antigravity RU: <b>Призма-матрица</b> с волнами при клике · темы и <b>Жидкая призма</b> · <b>Светлячки</b> и <b>Созвездия</b> · <b>Призма поля ввода</b> · <b>Секрет-щит</b> (визуальный пак сейчас в бете на <code>main</code>).</i></sub>
+<sub><i>Живой ролик записан напрямую из бандла Antigravity RU: <b>Призма-матрица</b> с волнами при клике · темы и <b>Жидкая призма</b> · <b>Светлячки</b> и <b>Созвездия</b> · <b>Призма поля ввода</b> · <b>Секрет-щит</b>.</i></sub>
 
 </div>
 
@@ -49,7 +49,7 @@ irm https://github.com/Lasckuer/antigravity-ru/releases/latest/download/install.
 curl -fsSL https://github.com/Lasckuer/antigravity-ru/releases/latest/download/install.sh | bash
 ```
 
-*(Можно указать конкретную версию: `install.ps1 -Tag v1.5.1` или `install.sh --tag v1.5.1`. На Windows патчер автоматически подключает тихий запуск к существующему ярлыку `Antigravity` в меню Пуск без создания лишних иконок на рабочем столе.)*
+*(Можно указать конкретную версию: `install.ps1 -Tag v1.6.0` или `install.sh --tag v1.6.0`. На Windows патчер автоматически подключает тихий запуск к существующему ярлыку `Antigravity` в меню Пуск без создания лишних иконок на рабочем столе.)*
 
 ---
 
@@ -57,7 +57,11 @@ curl -fsSL https://github.com/Lasckuer/antigravity-ru/releases/latest/download/i
 
 - **Полная локализация UI и нативных меню** — 8 950+ переведённых строк интерфейса и плагинов, динамические regex-правила с русскими склонениями, перевод `plugin://`-фреймов, контекстных меню и диалогов Electron.
 - **Закалённый DOM-движок** — встроенный **ping-pong circuit breaker** (`WeakMap`) не даёт переводчику «бороться» с React, а **auto-yield** обеспечивает совместимость со сторонними модами.
-- **Удобная 3-вкладочная панель настроек** — ЛКМ по капсуле `RU` / `EN` (или **`Alt+Shift+L`**) мгновенно переключает язык, а клик по `⚙` (или ПКМ) открывает панель с вкладками **«Язык» · «Оформление» · «Чат и защита»**, отображением версии, **экспортом/импортом JSON** и сбросом в 1 клик.
+- **Удобная 5-вкладочная стеклянная панель настроек** — ЛКМ по капсуле `RU` / `EN` (или **`Alt+Shift+L`**) мгновенно переключает язык, а клик по `⚙` (или ПКМ) открывает панель с вкладками **«Язык» · «Фон» · «Эффекты» · «Вид» · «Чат»**, отображением версии, **экспортом/импортом JSON** и сбросом в 1 клик.
+- **Темы, живые обои (Wallpaper Mode) и оптические эффекты (100% локально, 0% CPU в выключенном состоянии):**
+  - **5 тем** (`Стандарт`, `Obsidian Glass`, `Midnight Nebula`, `Emerald Dark`, `Warm Night`) + **6 акцентных цветов** в 1 клик;
+  - **Живые фоны:** **Призма-матрица** (интерактивные микро-глифы с волнами при клике), **Жидкая призма**, **Космос 4K**, **Кибер-горизонт** и **свои локальные фото / GIF / MP4** с настройкой яркости и размытия;
+  - **Живая атмосфера и микро-эффекты:** **Светлячки**, **Невесомость**, **Созвездия**, **Лепестки**, **Аврора**, бегущая **Призма поля ввода**, **Сияние курсора** и **Искры при печати** (автопауза при сворачивании окна и поддержка `prefers-reduced-motion`).
 - **Workbench UX & Zen UI (чистый DOM/CSS, 0 нагрузки в простое):**
   - **Навигация по промптам (`Alt+↑` / `Alt+↓`)** с плавным переходом и подсветкой сообщения;
   - **Сворачивание длинных блоков кода** (от 48 строк) с липкой кнопкой без автообрезания;
@@ -135,8 +139,9 @@ antigravity-ru/
 │   ├── regex-rules.js    # Динамические regex-правила перевода
 │   ├── dom-engine.js     # DOM-переводчик, MutationObserver, ping-pong circuit breaker
 │   ├── zen-ui.js         # Чистый CSS/DOM: ширина/шрифт чата, сворачивание кода, Alt+↑/↓
+│   ├── visual-fx.js      # Темы, Wallpaper Mode, Призма-матрица, Ambient FX, аура ввода и искры
 │   ├── secret-guard.js   # Секрет-щит: детектор и маскировка ключей/токенов в промпте
-│   ├── ui-switcher.js    # Капсула RU/EN, 3-вкладочная панель настроек и хоткеи
+│   ├── ui-switcher.js    # Капсула RU/EN, 5-вкладочная стеклянная панель настроек и хоткеи
 │   ├── dev-collector.js  # Опциональный сборщик новых строк (Alt+Shift+U)
 │   └── boot.js           # Точка входа
 ├── build.cjs             # Zero-dep сборщик dist/ru-localization.js
@@ -161,7 +166,8 @@ antigravity-ru/
 - **Complete Russian UI & Native Menus**: 8,950+ translated UI & plugin strings, Russian pluralization rules, `plugin://` subframe translation, and native Electron context menus/dialogs.
 - **Dev-Russian Mode**: Translates the UI into natural Russian while keeping core developer terminology (`Commit`, `Push`, `Branch`, `Diff`, `Workspace`, `Terminal`, `Debug`, `MCP`, `Prompt`) in English.
 - **Local Secret Guard**: Scans chat prompts locally in real time for leaked API keys, tokens, JWTs, PEM private keys, and DB URL passwords — masking them to `[REDACTED]` in 1 click before sending to the LLM.
-- **Workbench UX & Tabbed Settings**: Adjustable chat width & font scale, sticky folding for long code blocks (`>= 48` lines), `Alt+↑` / `Alt+↓` prompt navigation, ligatures toggle, JSON config backup/restore, and instant `RU ↔ EN` toggle (`Alt+Shift+L`).
+- **Optical Themes, Wallpaper Mode & Ambient FX**: 5 one-click dark glass themes, 6 accent palettes, live **Optical Prism** interactive glyph-matrix background, procedural **Prism Waves / Deep Nebula / Synth Grid** & custom local photo/GIF/MP4 wallpapers, **Fireflies / Stardust / Constellation / Petals / Aurora**, rotating **Prism Composer Aura**, cursor glow, and typing sparks — 100% local with auto-pause when hidden and `0%` CPU when off.
+- **Workbench UX & 5-Tab Settings**: Adjustable chat width & font scale, sticky folding for long code blocks (`>= 48` lines), `Alt+↑` / `Alt+↓` prompt navigation, ligatures toggle, auto-hide pill, JSON config backup/restore, and instant `RU ↔ EN` toggle (`Alt+Shift+L`).
 - **Zero Telemetry & Minimal Attack Surface**: Zero HTTP ports, zero background daemons, zero `eval`, zero network calls inside the IDE bundle, single dependency (`@electron/asar`), `SHA256SUMS.txt`-verified installers, and clean factory rollback (`npm run unpatch`).
 
 </details>

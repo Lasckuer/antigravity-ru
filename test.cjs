@@ -1075,6 +1075,7 @@ async function runAsyncTests() {
         assert.ok(ipcCode.includes('https://api.github.com/repos/Lasckuer/antigravity-ru/releases/latest'));
         assert.ok(ipcCode.includes('antigravity-ru:check-update'));
         assert.ok(ipcCode.includes('antigravity-ru:install-update'));
+        assert.ok(ipcCode.includes('--allow-git'), 'updater IPC should support clean .git clones via --allow-git');
 
         const s = createSandboxWindow();
         const checkBtn = s.__elementsById.get('agy-ru-check-update');

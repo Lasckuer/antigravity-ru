@@ -320,8 +320,8 @@ async function triggerAgyUpdateInstall() {
         agyUpdateState.status = 'available';
         syncUpdaterUi();
         if (updBtn) {
-            updBtn.textContent = 'Релиз ↗';
-            setTimeout(() => syncUpdaterUi(), 2200);
+            updBtn.textContent = (res && res.dirtyRepo) ? 'Грязный git ↗' : 'Релиз ↗';
+            setTimeout(() => syncUpdaterUi(), 2400);
         }
         return res || { ok: false };
     } catch {

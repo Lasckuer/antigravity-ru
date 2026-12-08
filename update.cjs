@@ -197,11 +197,27 @@ function copyReleaseTree(sourceRoot, targetDir) {
     }
 }
 
+function isGitRepoClean(rootDir) {
+    try {
+        const out = execFileSync('git', ['status', '--porcelain'], {
+            cwd: rootDir,
+            windowsHide: true,
+            encoding: 'utf8',
+            timeout: 4000,
+            stdio: ['ignore', 'pipe', 'ignore']
+        });
+        return String(out || '').trim().length === 0;
+    } catch {
+        return false;
+    }
+}
+
 async function checkAndUpdate(options = {}) {
     const rootDir = options.rootDir || ROOT;
     const targetTag = options.targetTag ? String(options.targetTag).trim() : '';
     const checkOnly = Boolean(options.checkOnly);
     const force = Boolean(options.force);
+    const allowGit = Boolean(options.allowGit);
     const restart = options.restart !== undefined ? Boolean(options.restart) : true;
     const applyPatch = options.applyPatch !== undefined ? Boolean(options.applyPatch) : true;
     const timeoutMs = typeof options.timeoutMs === 'number' ? options.timeoutMs : 4000;
@@ -209,9 +225,10 @@ async function checkAndUpdate(options = {}) {
     const log = (msg) => { if (!silent) console.log(`[update] ${msg}`); };
 
     const currentVer = readLocalVersion(rootDir);
+    const isGitRepo = fs.existsSync(path.join(rootDir, '.git'));
 
-    if (!checkOnly && !force && fs.existsSync(path.join(rootDir, '.git'))) {
-        log(`Detected local .git dev repository (v${currentVer}) — skipping self-overwrite (pass --force to override).`);
+    if (!checkOnly && !force && !allowGit && isGitRepo) {
+        log(`Detected local .git dev repository (v${currentVer}) — skipping self-overwrite (pass --force or --allow-git).`);
         return { updated: false, reason: 'dev-repo', currentVer };
     }
 
@@ -224,6 +241,66 @@ async function checkAndUpdate(options = {}) {
     }
 
     const cmp = compareSemVer(releaseTag, currentVer);
+
+    // Safe 1-click self-update path for local git clones (triggered from in-panel ↑ vX.Y.Z button via --allow-git)
+    if (!checkOnly && isGitRepo && allowGit && !force) {
+        const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+        const prevLockPath = path.join(rootDir, 'package-lock.json');
+        const prevLockHash = fs.existsSync(prevLockPath) ? sha256File(prevLockPath) : '';
+
+        if (cmp > 0) {
+            if (!isGitRepoClean(rootDir)) {
+                log('Local .git repository has uncommitted changes — refusing to overwrite.');
+                return { updated: false, reason: 'dirty-repo', currentVer, latestTag: releaseTag };
+            }
+            log(`Fast-forwarding git clone to ${releaseTag}...`);
+            execFileSync('git', ['fetch', '--tags', 'origin'], {
+                cwd: rootDir,
+                windowsHide: true,
+                timeout: 20000,
+                stdio: silent ? 'ignore' : 'inherit'
+            });
+            execFileSync('git', ['pull', '--ff-only'], {
+                cwd: rootDir,
+                windowsHide: true,
+                timeout: 20000,
+                stdio: silent ? 'ignore' : 'inherit'
+            });
+        }
+
+        const nextLockHash = fs.existsSync(prevLockPath) ? sha256File(prevLockPath) : '';
+        const asarInstalled = fs.existsSync(path.join(rootDir, 'node_modules', '@electron', 'asar'));
+        if (!asarInstalled || (nextLockHash && prevLockHash !== nextLockHash)) {
+            execFileSync(npmBin, ['ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund'], {
+                cwd: rootDir,
+                windowsHide: true,
+                shell: process.platform === 'win32',
+                stdio: silent ? 'ignore' : 'inherit'
+            });
+        }
+
+        if (fs.existsSync(path.join(rootDir, 'build.cjs'))) {
+            execFileSync(process.execPath, [path.join(rootDir, 'build.cjs')], {
+                cwd: rootDir,
+                windowsHide: true,
+                stdio: silent ? 'ignore' : 'inherit'
+            });
+        }
+
+        let patchApplied = false;
+        if (applyPatch) {
+            const patchArgs = [path.join(rootDir, 'patcher.cjs')];
+            if (restart) patchArgs.push('--restart');
+            execFileSync(process.execPath, patchArgs, {
+                cwd: rootDir,
+                windowsHide: true,
+                stdio: silent ? 'ignore' : 'inherit'
+            });
+            patchApplied = true;
+        }
+        return { updated: true, previousVer: currentVer, latestTag: releaseTag, patchApplied, viaGit: true };
+    }
+
     if (!targetTag && !force && cmp <= 0) {
         log(`Already up to date (v${currentVer}, latest=${releaseTag}).`);
         return { updated: false, reason: 'up-to-date', currentVer, latestTag: releaseTag };
@@ -305,6 +382,7 @@ async function checkAndUpdate(options = {}) {
             execFileSync(npmBin, ['ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund'], {
                 cwd: rootDir,
                 windowsHide: true,
+                shell: process.platform === 'win32',
                 stdio: silent ? 'ignore' : 'inherit'
             });
         }
@@ -340,9 +418,10 @@ async function main() {
     const targetTag = tagIdx >= 0 ? process.argv[tagIdx + 1] : '';
     const checkOnly = process.argv.includes('--check');
     const force = process.argv.includes('--force');
+    const allowGit = process.argv.includes('--allow-git');
     const restart = !process.argv.includes('--no-restart');
 
-    await checkAndUpdate({ targetTag, checkOnly, force, restart, timeoutMs: 8000 });
+    await checkAndUpdate({ targetTag, checkOnly, force, allowGit, restart, timeoutMs: 8000 });
 }
 
 if (require.main === module) {

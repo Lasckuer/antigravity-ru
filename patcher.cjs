@@ -116,7 +116,7 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
             }
             const updateScript = __agPath.join(__AG_INSTALL_DIR, 'update.cjs');
             const isDevRepo = __agFs.existsSync(__agPath.join(__AG_INSTALL_DIR, '.git'));
-            const canSelfUpdate = __agFs.existsSync(updateScript) && !isDevRepo;
+            const canSelfUpdate = __agFs.existsSync(updateScript);
             try {
                 const data = await __agFetchLatestRelease();
                 const tag = typeof data.tag_name === 'string' ? data.tag_name.trim() : '';
@@ -150,14 +150,38 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
             const safeTag = __AG_TAG_RE.test(rawTag) ? rawTag : '';
             const releaseUrl = safeTag ? (__AG_RELEASES_PREFIX + '/tag/' + safeTag) : (__AG_RELEASES_PREFIX + '/latest');
             const updateScript = __agPath.join(__AG_INSTALL_DIR, 'update.cjs');
-            if (__agFs.existsSync(__agPath.join(__AG_INSTALL_DIR, '.git'))) {
-                return { ok: false, devRepo: true, releaseUrl, error: 'Local git repository' };
-            }
             if (!__agFs.existsSync(updateScript)) {
                 return { ok: false, missingScript: true, releaseUrl, error: 'update.cjs not found' };
             }
+            const isDevRepo = __agFs.existsSync(__agPath.join(__AG_INSTALL_DIR, '.git'));
+            if (isDevRepo) {
+                let localVer = '0.0.0';
+                try {
+                    const pkg = JSON.parse(__agFs.readFileSync(__agPath.join(__AG_INSTALL_DIR, 'package.json'), 'utf8'));
+                    if (pkg && typeof pkg.version === 'string') localVer = pkg.version.trim();
+                } catch {}
+                const needPull = !safeTag || __agCompareVer(safeTag, localVer) > 0;
+                if (needPull) {
+                    try {
+                        const statusOut = __agCp.execFileSync('git', ['status', '--porcelain'], {
+                            cwd: __AG_INSTALL_DIR,
+                            windowsHide: true,
+                            encoding: 'utf8',
+                            timeout: 3000,
+                            stdio: ['ignore', 'pipe', 'ignore']
+                        });
+                        if (String(statusOut || '').trim().length > 0) {
+                            return { ok: false, devRepo: true, dirtyRepo: true, releaseUrl, error: 'Uncommitted git changes' };
+                        }
+                    } catch {
+                        return { ok: false, devRepo: true, releaseUrl, error: 'Git unavailable' };
+                    }
+                }
+            }
             const nodeCmd = __agFs.existsSync(__AG_NODE_BIN) ? __AG_NODE_BIN : 'node';
-            const args = safeTag ? [updateScript, '--tag', safeTag] : [updateScript];
+            const args = [updateScript];
+            if (safeTag) args.push('--tag', safeTag);
+            if (isDevRepo) args.push('--allow-git');
             const child = __agCp.spawn(nodeCmd, args, {
                 cwd: __AG_INSTALL_DIR,
                 detached: true,
@@ -165,7 +189,7 @@ if (!global.__antigravity_ru_updater_ipc_registered) {
                 stdio: 'ignore'
             });
             child.unref();
-            return { ok: true, started: true, tag: safeTag || 'latest', releaseUrl };
+            return { ok: true, started: true, tag: safeTag || 'latest', releaseUrl, viaGit: isDevRepo };
         });
 
         __agElectron.ipcMain.handle('antigravity-ru:open-release', async (_ev, opts) => {

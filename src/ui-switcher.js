@@ -81,12 +81,15 @@ function closeSettingsPanel() {
     if (typeof document === 'undefined') return;
     const panel = document.getElementById('antigravity-ru-panel');
     if (panel) panel.setAttribute('data-open', '0');
+    const wrap = document.getElementById('antigravity-ru-switcher-wrap');
+    if (wrap) wrap.setAttribute('data-panel-open', '0');
 }
 
 const AGY_PANEL_TABS = [
     { id: 'lang', label: 'Язык' },
+    { id: 'visual', label: 'Эффекты' },
     { id: 'appearance', label: 'Оформление' },
-    { id: 'chat', label: 'Чат и защита' }
+    { id: 'chat', label: 'Чат' }
 ];
 let activeSettingsTab = 'lang';
 
@@ -124,6 +127,8 @@ function openSettingsPanel(tabId) {
     if (!panel) return;
     if (tabId) setActiveSettingsTab(tabId, false);
     panel.setAttribute('data-open', '1');
+    const wrap = document.getElementById('antigravity-ru-switcher-wrap');
+    if (wrap) wrap.setAttribute('data-panel-open', '1');
     syncSettingsPanelUi();
 }
 
@@ -133,6 +138,8 @@ function toggleSettingsPanel() {
     if (!panel) return;
     const nextOpen = panel.getAttribute('data-open') !== '1';
     panel.setAttribute('data-open', nextOpen ? '1' : '0');
+    const wrap = document.getElementById('antigravity-ru-switcher-wrap');
+    if (wrap) wrap.setAttribute('data-panel-open', nextOpen ? '1' : '0');
     if (nextOpen) syncSettingsPanelUi();
 }
 
@@ -140,6 +147,11 @@ function syncSettingsPanelUi() {
     if (typeof document === 'undefined') return;
     updateLangSwitcherPill();
     const cfg = typeof getAgySettings === 'function' ? getAgySettings() : {};
+
+    const wrap = document.getElementById('antigravity-ru-switcher-wrap');
+    if (wrap) {
+        wrap.setAttribute('data-autohide', cfg.autoHidePill ? '1' : '0');
+    }
 
     const syncToggle = (id, checked) => {
         const el = document.getElementById(id);
@@ -152,6 +164,47 @@ function syncSettingsPanelUi() {
     syncToggle('agy-ru-opt-ligatures', cfg.codeLigatures !== false);
     syncToggle('agy-ru-opt-codefold', cfg.codeFolding !== false);
     syncToggle('agy-ru-opt-turnnav', cfg.turnNav !== false);
+    syncToggle('agy-ru-opt-glow', Boolean(cfg.composerGlow));
+    syncToggle('agy-ru-opt-autohide', Boolean(cfg.autoHidePill));
+
+    const curTheme = cfg.theme || 'default';
+    const themeBtns = document.querySelectorAll('#antigravity-ru-panel [data-set-theme]');
+    for (let i = 0; i < themeBtns.length; i++) {
+        const b = themeBtns[i];
+        const active = b.getAttribute('data-set-theme') === curTheme;
+        b.setAttribute('data-active', active ? '1' : '0');
+        b.setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+
+    const curAccent = cfg.accent || 'blue';
+    const accentBtns = document.querySelectorAll('#antigravity-ru-panel [data-set-accent]');
+    for (let i = 0; i < accentBtns.length; i++) {
+        const b = accentBtns[i];
+        const active = b.getAttribute('data-set-accent') === curAccent;
+        b.setAttribute('data-active', active ? '1' : '0');
+        b.setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+
+    const curFx = cfg.ambientFx || 'none';
+    const fxBtns = document.querySelectorAll('#antigravity-ru-panel [data-set-fx]');
+    for (let i = 0; i < fxBtns.length; i++) {
+        const b = fxBtns[i];
+        const active = b.getAttribute('data-set-fx') === curFx;
+        b.setAttribute('data-active', active ? '1' : '0');
+        b.setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+
+    const intensityRow = document.getElementById('agy-ru-fx-intensity-row');
+    if (intensityRow) {
+        intensityRow.setAttribute('data-disabled', curFx === 'none' ? '1' : '0');
+    }
+
+    const curIntensity = cfg.ambientIntensity || 'medium';
+    const intensityBtns = document.querySelectorAll('#antigravity-ru-panel [data-fx-intensity]');
+    for (let i = 0; i < intensityBtns.length; i++) {
+        const b = intensityBtns[i];
+        b.setAttribute('data-active', b.getAttribute('data-fx-intensity') === curIntensity ? '1' : '0');
+    }
 
     const widthButtons = document.querySelectorAll('#antigravity-ru-panel [data-chat-width]');
     for (let i = 0; i < widthButtons.length; i++) {
@@ -346,7 +399,198 @@ function buildSettingsPanel() {
         () => updateAgySettings({ devRussian: !getAgySettings().devRussian }, true)
     );
 
-    // --- Tab 2: Оформление ---
+    // --- Tab 2: Эффекты (Темы, акцент, светлячки, аура) ---
+    const visualPane = panes.visual.inner;
+
+    const themeSection = document.createElement('div');
+    themeSection.className = 'agy-p-row agy-p-row-col';
+    const themeLbl = document.createElement('div');
+    themeLbl.className = 'agy-p-lbl';
+    themeLbl.textContent = 'Тема интерфейса';
+    themeSection.appendChild(themeLbl);
+
+    const themeGrid = document.createElement('div');
+    themeGrid.className = 'agy-p-theme-grid';
+    const themeIds = typeof AGY_THEME_PRESETS !== 'undefined'
+        ? Object.keys(AGY_THEME_PRESETS)
+        : ['default', 'obsidian-glass', 'midnight-nebula', 'emerald-terminal', 'warm-night'];
+    themeIds.forEach((tid) => {
+        const preset = typeof getThemePreset === 'function'
+            ? getThemePreset(tid)
+            : { id: tid, label: tid, hint: '', preview: ['#0c0d10', '#1a1c23', '#8ab4f8'] };
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.id = `agy-ru-theme-${tid}`;
+        card.className = tid === 'default' ? 'agy-p-theme-card agy-p-theme-card-full' : 'agy-p-theme-card';
+        card.setAttribute('data-set-theme', tid);
+        card.setAttribute('aria-pressed', 'false');
+
+        const swatchBar = document.createElement('span');
+        swatchBar.className = 'agy-p-theme-swatch';
+        swatchBar.setAttribute('aria-hidden', 'true');
+        const cols = preset.preview || ['#0c0d10', '#1a1c23', '#8ab4f8'];
+        cols.forEach((hex) => {
+            const dot = document.createElement('span');
+            dot.className = 'agy-p-theme-dot';
+            dot.style.background = hex;
+            swatchBar.appendChild(dot);
+        });
+
+        const meta = document.createElement('span');
+        meta.className = 'agy-p-card-meta';
+        const name = document.createElement('span');
+        name.className = 'agy-p-card-name';
+        name.textContent = preset.label;
+        const hint = document.createElement('span');
+        hint.className = 'agy-p-card-hint';
+        hint.textContent = preset.hint;
+        meta.appendChild(name);
+        meta.appendChild(hint);
+
+        const check = document.createElement('span');
+        check.className = 'agy-p-card-check';
+        check.setAttribute('aria-hidden', 'true');
+        check.textContent = '✓';
+
+        card.appendChild(swatchBar);
+        card.appendChild(meta);
+        card.appendChild(check);
+        card.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            updateAgySettings({ theme: tid }, true);
+        });
+        themeGrid.appendChild(card);
+    });
+    themeSection.appendChild(themeGrid);
+    visualPane.appendChild(themeSection);
+
+    const accentRow = document.createElement('div');
+    accentRow.className = 'agy-p-row';
+    const accentLbl = document.createElement('div');
+    accentLbl.className = 'agy-p-lbl';
+    accentLbl.textContent = 'Акцентный цвет';
+    const swatchWrap = document.createElement('div');
+    swatchWrap.className = 'agy-p-swatches';
+    swatchWrap.setAttribute('role', 'group');
+    swatchWrap.setAttribute('aria-label', 'Выбор акцентного цвета');
+    const accentIds = typeof AGY_ACCENT_PALETTES !== 'undefined'
+        ? Object.keys(AGY_ACCENT_PALETTES)
+        : ['blue', 'violet', 'emerald', 'amber', 'rose', 'cyan'];
+    accentIds.forEach((aid) => {
+        const pal = typeof getAccentPalette === 'function'
+            ? getAccentPalette(aid)
+            : { id: aid, label: aid, hex: '#8ab4f8', solid: '#2563eb' };
+        const sw = document.createElement('button');
+        sw.type = 'button';
+        sw.id = `agy-ru-accent-${aid}`;
+        sw.className = 'agy-p-swatch';
+        sw.setAttribute('data-set-accent', aid);
+        sw.setAttribute('aria-label', pal.label);
+        sw.setAttribute('aria-pressed', 'false');
+        sw.title = pal.label;
+        sw.style.background = pal.solid;
+        if (typeof sw.style.setProperty === 'function') {
+            sw.style.setProperty('--swatch-ring', pal.hex);
+        }
+        sw.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            updateAgySettings({ accent: aid }, true);
+        });
+        swatchWrap.appendChild(sw);
+    });
+    accentRow.appendChild(accentLbl);
+    accentRow.appendChild(swatchWrap);
+    visualPane.appendChild(accentRow);
+
+    const fxSection = document.createElement('div');
+    fxSection.className = 'agy-p-row agy-p-row-col';
+    const fxLbl = document.createElement('div');
+    fxLbl.className = 'agy-p-lbl';
+    fxLbl.textContent = 'Живая атмосфера (FX)';
+    fxSection.appendChild(fxLbl);
+
+    const fxGrid = document.createElement('div');
+    fxGrid.className = 'agy-p-fx-grid';
+    const fxList = typeof AGY_FX_MODES !== 'undefined'
+        ? AGY_FX_MODES
+        : [
+            { id: 'none', label: 'Выкл', hint: '0% CPU' },
+            { id: 'fireflies', label: 'Светлячки', hint: 'Живые огоньки' },
+            { id: 'stardust', label: 'Невесомость', hint: 'Космическая пыль' },
+            { id: 'aurora', label: 'Аврора', hint: 'Сияние фона' }
+        ];
+    fxList.forEach((fx) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.id = `agy-ru-fx-${fx.id}`;
+        card.className = `agy-p-fx-card agy-p-fx-preview-${fx.id}`;
+        card.setAttribute('data-set-fx', fx.id);
+        card.setAttribute('aria-pressed', 'false');
+
+        const badge = document.createElement('span');
+        badge.className = 'agy-p-fx-orb';
+        badge.setAttribute('aria-hidden', 'true');
+
+        const meta = document.createElement('span');
+        meta.className = 'agy-p-card-meta';
+        const name = document.createElement('span');
+        name.className = 'agy-p-card-name';
+        name.textContent = fx.label;
+        const hint = document.createElement('span');
+        hint.className = 'agy-p-card-hint';
+        hint.textContent = fx.hint;
+        meta.appendChild(name);
+        meta.appendChild(hint);
+
+        const check = document.createElement('span');
+        check.className = 'agy-p-card-check';
+        check.setAttribute('aria-hidden', 'true');
+        check.textContent = '✓';
+
+        card.appendChild(badge);
+        card.appendChild(meta);
+        card.appendChild(check);
+        card.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            updateAgySettings({ ambientFx: fx.id }, true);
+        });
+        fxGrid.appendChild(card);
+    });
+    fxSection.appendChild(fxGrid);
+    visualPane.appendChild(fxSection);
+
+    const intensityRow = document.createElement('div');
+    intensityRow.id = 'agy-ru-fx-intensity-row';
+    intensityRow.className = 'agy-p-row agy-p-row-col';
+    const intensityLbl = document.createElement('div');
+    intensityLbl.className = 'agy-p-lbl';
+    intensityLbl.textContent = 'Интенсивность FX';
+    const intensitySeg = document.createElement('div');
+    intensitySeg.className = 'agy-p-seg agy-p-seg-full';
+    [['subtle', 'Тихо'], ['medium', 'Средне'], ['vivid', 'Ярко']].forEach(([val, text]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('data-fx-intensity', val);
+        b.textContent = text;
+        b.addEventListener('click', () => updateAgySettings({ ambientIntensity: val }, true));
+        intensitySeg.appendChild(b);
+    });
+    intensityRow.appendChild(intensityLbl);
+    intensityRow.appendChild(intensitySeg);
+    visualPane.appendChild(intensityRow);
+
+    addSwitchRow(
+        visualPane,
+        'agy-ru-opt-glow',
+        'Аура поля ввода',
+        'Мягкое свечение рамки при фокусе на промпте',
+        () => updateAgySettings({ composerGlow: !getAgySettings().composerGlow }, true)
+    );
+
+    // --- Tab 3: Оформление ---
     const appearPane = panes.appearance.inner;
 
     const widthRow = document.createElement('div');
@@ -403,7 +647,15 @@ function buildSettingsPanel() {
         () => updateAgySettings({ hideUpgradeBanner: !getAgySettings().hideUpgradeBanner }, true)
     );
 
-    // --- Tab 3: Чат и защита ---
+    addSwitchRow(
+        appearPane,
+        'agy-ru-opt-autohide',
+        'Скрывать капсулу RU',
+        'Приглушать кнопку в углу до наведения',
+        () => updateAgySettings({ autoHidePill: !getAgySettings().autoHidePill }, true)
+    );
+
+    // --- Tab 4: Чат и защита ---
     const chatPane = panes.chat.inner;
 
     addSwitchRow(
@@ -587,6 +839,14 @@ function mountLangSwitcherUi() {
         const style = document.createElement('style');
         style.id = 'antigravity-ru-switcher-style';
         style.textContent = `
+:root {
+    --agy-accent: #8ab4f8;
+    --agy-accent-solid: #2563eb;
+    --agy-accent-rgb: 138, 180, 248;
+    --agy-panel-bg: rgba(20, 22, 28, 0.90);
+    --agy-panel-border: rgba(138, 180, 248, 0.28);
+    --agy-spring: linear(0, 0.012 1%, 0.05 2.2%, 0.19 4.8%, 0.88 15%, 1.07 22%, 1.08 26%, 1.02 36%, 0.99 48%, 1.003 65%, 1);
+}
 #antigravity-ru-switcher-wrap {
     position: fixed;
     right: 12px;
@@ -595,74 +855,96 @@ function mountLangSwitcherUi() {
     display: inline-flex;
     align-items: center;
     border-radius: 999px;
-    border: 1px solid rgba(128, 128, 128, 0.35);
-    background: rgba(24, 24, 28, 0.78);
-    backdrop-filter: blur(8px);
-    opacity: 0.45;
-    transition: opacity 0.16s ease, border-color 0.16s ease;
+    border: 1px solid rgba(var(--agy-accent-rgb), 0.28);
+    background: var(--agy-panel-bg);
+    backdrop-filter: blur(12px) saturate(140%);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    opacity: 0.62;
+    transition: opacity 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.25s ease-out;
+    transition-timing-function: ease, ease, ease, var(--agy-spring);
     user-select: none;
     overflow: hidden;
 }
+#antigravity-ru-switcher-wrap[data-autohide="1"] {
+    opacity: 0.15;
+    transform: scale(0.92);
+}
 #antigravity-ru-switcher-wrap:hover,
-#antigravity-ru-switcher-wrap:focus-within {
+#antigravity-ru-switcher-wrap:focus-within,
+#antigravity-ru-switcher-wrap[data-panel-open="1"] {
     opacity: 1;
-    border-color: rgba(138, 180, 248, 0.72);
+    transform: scale(1);
+    border-color: rgba(var(--agy-accent-rgb), 0.78);
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45), 0 0 14px rgba(var(--agy-accent-rgb), 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 #antigravity-ru-switcher,
 #antigravity-ru-gear {
-    height: 22px;
+    height: 23px;
     border: none;
     background: transparent;
     color: #e8eaed;
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     font-size: 11px;
     font-weight: 600;
-    line-height: 22px;
+    line-height: 23px;
     cursor: pointer;
-    padding: 0 7px;
+    padding: 0 8px;
 }
 #antigravity-ru-switcher[data-lang="en"] {
     color: #bdc1c6;
 }
 #antigravity-ru-gear {
-    padding: 0 6px 0 4px;
+    padding: 0 7px 0 5px;
     border-left: 1px solid rgba(255, 255, 255, 0.12);
     font-size: 12px;
     color: #9aa0a6;
 }
 #antigravity-ru-gear:hover {
-    color: #e8eaed;
-    background: rgba(255, 255, 255, 0.08);
+    color: var(--agy-accent);
+    background: rgba(var(--agy-accent-rgb), 0.10);
 }
 #antigravity-ru-panel {
     position: fixed;
     right: 12px;
-    bottom: 40px;
+    bottom: 42px;
     z-index: 2147483002;
-    width: 316px;
+    width: 372px;
     max-height: calc(100vh - 64px);
     overscroll-behavior: contain;
-    border-radius: 14px;
-    border: 1px solid rgba(138, 180, 248, 0.28);
-    background: rgba(22, 23, 28, 0.96);
+    border-radius: 16px;
+    border: 1px solid var(--agy-panel-border);
+    background: var(--agy-panel-bg);
     color: #e8eaed;
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     font-size: 12px;
-    backdrop-filter: blur(14px);
-    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.54);
+    backdrop-filter: blur(20px) saturate(150%);
+    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(255, 255, 255, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.09);
     display: none;
     flex-direction: column;
     overflow: hidden;
     user-select: none;
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+    transition: opacity 0.18s ease-out, transform 0.26s ease-out, display 0.18s;
+    transition-behavior: allow-discrete;
 }
 #antigravity-ru-panel[data-open="1"] {
     display: flex;
+    opacity: 1;
+    transform: translateY(0) scale(1);
+}
+@starting-style {
+    #antigravity-ru-panel[data-open="1"] {
+        opacity: 0;
+        transform: translateY(8px) scale(0.98);
+    }
 }
 #antigravity-ru-panel .agy-p-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 11px 14px 9px;
+    padding: 12px 14px 9px;
+    background: linear-gradient(180deg, rgba(var(--agy-accent-rgb), 0.07) 0%, transparent 100%);
 }
 #antigravity-ru-panel .agy-p-title-wrap {
     display: inline-flex;
@@ -679,9 +961,9 @@ function mountLangSwitcherUi() {
 #antigravity-ru-panel .agy-p-ver {
     font-size: 10px;
     font-weight: 600;
-    color: #9aa0a6;
-    background: rgba(255, 255, 255, 0.07);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: var(--agy-accent);
+    background: rgba(var(--agy-accent-rgb), 0.12);
+    border: 1px solid rgba(var(--agy-accent-rgb), 0.24);
     border-radius: 999px;
     padding: 1px 7px;
     line-height: 1.45;
@@ -693,7 +975,8 @@ function mountLangSwitcherUi() {
     cursor: pointer;
     font-size: 12px;
     padding: 3px 6px;
-    border-radius: 6px;
+    border-radius: 7px;
+    transition: color 0.14s ease, background 0.14s ease;
 }
 #antigravity-ru-panel .agy-p-close:hover {
     color: #fff;
@@ -715,7 +998,7 @@ function mountLangSwitcherUi() {
     font-family: inherit;
     font-size: 11.5px;
     font-weight: 600;
-    padding: 7px 6px 8px;
+    padding: 7px 4px 8px;
     cursor: pointer;
     white-space: nowrap;
     transition: color 0.14s ease;
@@ -724,19 +1007,19 @@ function mountLangSwitcherUi() {
     color: #e8eaed;
 }
 #antigravity-ru-panel .agy-p-tab[aria-selected="true"] {
-    color: #8ab4f8;
+    color: var(--agy-accent);
 }
 #antigravity-ru-panel .agy-p-tab[aria-selected="true"]::after {
     content: '';
     position: absolute;
     inset: auto 8px 0;
-    border-block-end: 2px solid #8ab4f8;
+    border-block-end: 2px solid var(--agy-accent);
     border-radius: 2px 2px 0 0;
 }
 #antigravity-ru-panel .agy-p-body {
     overflow-y: auto;
     overscroll-behavior: contain;
-    min-height: 176px;
+    min-height: 184px;
 }
 #antigravity-ru-panel .agy-p-pane[hidden] {
     display: none;
@@ -753,10 +1036,13 @@ function mountLangSwitcherUi() {
     justify-content: space-between;
     gap: 12px;
 }
+#antigravity-ru-panel .agy-p-row[data-disabled="1"] {
+    opacity: 0.48;
+}
 #antigravity-ru-panel .agy-p-row-col {
     flex-direction: column;
     align-items: stretch;
-    gap: 6px;
+    gap: 7px;
 }
 #antigravity-ru-panel .agy-p-text {
     display: flex;
@@ -774,6 +1060,160 @@ function mountLangSwitcherUi() {
     color: #9aa0a6;
     line-height: 1.3;
 }
+#antigravity-ru-panel .agy-p-theme-grid,
+#antigravity-ru-panel .agy-p-fx-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+}
+#antigravity-ru-panel .agy-p-theme-card,
+#antigravity-ru-panel .agy-p-fx-card {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 8px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    background: rgba(255, 255, 255, 0.035);
+    color: #e8eaed;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.16s ease, background 0.16s ease, transform 0.2s ease-out, box-shadow 0.16s ease;
+}
+#antigravity-ru-panel .agy-p-theme-card-full {
+    grid-column: 1 / -1;
+}
+#antigravity-ru-panel .agy-p-theme-card:hover,
+#antigravity-ru-panel .agy-p-fx-card:hover {
+    background: rgba(255, 255, 255, 0.07);
+    border-color: rgba(var(--agy-accent-rgb), 0.45);
+    transform: translateY(-1px);
+}
+#antigravity-ru-panel .agy-p-theme-card[data-active="1"],
+#antigravity-ru-panel .agy-p-fx-card[data-active="1"] {
+    border-color: var(--agy-accent);
+    background: rgba(var(--agy-accent-rgb), 0.13);
+    box-shadow: 0 0 0 1px rgba(var(--agy-accent-rgb), 0.35);
+}
+#antigravity-ru-panel .agy-p-theme-swatch {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px;
+    border-radius: 7px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    flex-shrink: 0;
+}
+#antigravity-ru-panel .agy-p-theme-dot {
+    width: 5px;
+    height: 14px;
+    border-radius: 3px;
+    display: inline-block;
+}
+#antigravity-ru-panel .agy-p-fx-orb {
+    width: 24px;
+    height: 24px;
+    border-radius: 8px;
+    flex-shrink: 0;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.05);
+    position: relative;
+}
+#antigravity-ru-panel .agy-p-fx-preview-none .agy-p-fx-orb {
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 46%, rgba(255, 255, 255, 0.25) 48%, rgba(255, 255, 255, 0.25) 52%, rgba(255, 255, 255, 0.06) 54%);
+}
+#antigravity-ru-panel .agy-p-fx-preview-fireflies .agy-p-fx-orb {
+    background:
+        radial-gradient(circle at 32% 35%, rgba(255, 240, 178, 0.95) 0%, rgba(255, 224, 130, 0.45) 28%, transparent 55%),
+        radial-gradient(circle at 70% 68%, rgba(var(--agy-accent-rgb), 0.95) 0%, rgba(var(--agy-accent-rgb), 0.4) 30%, transparent 60%),
+        #0b0d14;
+}
+#antigravity-ru-panel .agy-p-fx-preview-stardust .agy-p-fx-orb {
+    background:
+        radial-gradient(circle at 28% 72%, rgba(255, 255, 255, 0.9) 0%, transparent 25%),
+        radial-gradient(circle at 65% 30%, rgba(var(--agy-accent-rgb), 0.95) 0%, transparent 32%),
+        radial-gradient(circle at 78% 76%, rgba(255, 255, 255, 0.7) 0%, transparent 20%),
+        linear-gradient(180deg, rgba(var(--agy-accent-rgb), 0.22), #090b13);
+}
+#antigravity-ru-panel .agy-p-fx-preview-aurora .agy-p-fx-orb {
+    background:
+        radial-gradient(ellipse at 30% 25%, rgba(var(--agy-accent-rgb), 0.85) 0%, transparent 65%),
+        radial-gradient(ellipse at 75% 75%, rgba(167, 243, 208, 0.55) 0%, transparent 68%),
+        #080c15;
+}
+#antigravity-ru-panel .agy-p-card-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    flex: 1;
+}
+#antigravity-ru-panel .agy-p-card-name {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #f1f3f4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#antigravity-ru-panel .agy-p-card-hint {
+    font-size: 10px;
+    color: #9aa0a6;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#antigravity-ru-panel .agy-p-card-check {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--agy-accent);
+    opacity: 0;
+    flex-shrink: 0;
+    transition: opacity 0.14s ease;
+}
+#antigravity-ru-panel .agy-p-theme-card[data-active="1"] .agy-p-card-check,
+#antigravity-ru-panel .agy-p-fx-card[data-active="1"] .agy-p-card-check {
+    opacity: 1;
+}
+#antigravity-ru-panel .agy-p-swatches {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+#antigravity-ru-panel .agy-p-swatch {
+    position: relative;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.18);
+    cursor: pointer;
+    padding: 0;
+    forced-color-adjust: none;
+    transition: transform 0.2s ease-out, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+#antigravity-ru-panel .agy-p-swatch:hover {
+    transform: scale(1.12);
+    border-color: rgba(255, 255, 255, 0.65);
+}
+#antigravity-ru-panel .agy-p-swatch[data-active="1"] {
+    border-color: #ffffff;
+    box-shadow: 0 0 0 2px var(--swatch-ring, var(--agy-accent));
+}
+#antigravity-ru-panel .agy-p-swatch[data-active="1"]::after {
+    content: '✓';
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 800;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
 #antigravity-ru-panel .agy-p-switch {
     position: relative;
     flex-shrink: 0;
@@ -783,7 +1223,7 @@ function mountLangSwitcherUi() {
     border: 1px solid rgba(255, 255, 255, 0.2);
     background: rgba(255, 255, 255, 0.12);
     cursor: pointer;
-    transition: background 0.15s ease, border-color 0.15s ease;
+    transition: background 0.16s ease, border-color 0.16s ease;
     padding: 0;
 }
 #antigravity-ru-panel .agy-p-switch::after {
@@ -795,18 +1235,19 @@ function mountLangSwitcherUi() {
     height: 13px;
     border-radius: 50%;
     background: #e8eaed;
-    transition: transform 0.15s ease;
+    transition: transform 0.26s ease-out;
+    transition-timing-function: var(--agy-spring);
 }
 #antigravity-ru-panel .agy-p-switch[aria-checked="true"] {
-    background: #1a73e8;
-    border-color: #8ab4f8;
+    background: var(--agy-accent-solid);
+    border-color: var(--agy-accent);
 }
 #antigravity-ru-panel .agy-p-switch[aria-checked="true"]::after {
     transform: translateX(15px);
 }
 #antigravity-ru-panel .agy-p-seg {
     display: inline-flex;
-    border-radius: 7px;
+    border-radius: 8px;
     border: 1px solid rgba(255, 255, 255, 0.15);
     overflow: hidden;
     flex-shrink: 0;
@@ -829,7 +1270,7 @@ function mountLangSwitcherUi() {
     background: rgba(255, 255, 255, 0.1);
 }
 #antigravity-ru-panel .agy-p-seg button[data-active="1"] {
-    background: #1a73e8;
+    background: var(--agy-accent-solid);
     color: #fff;
 }
 #antigravity-ru-panel .agy-p-io {
@@ -847,12 +1288,13 @@ function mountLangSwitcherUi() {
     font-size: 11px;
     font-weight: 600;
     padding: 5px 8px;
-    border-radius: 7px;
+    border-radius: 8px;
     cursor: pointer;
-    transition: background 0.14s ease;
+    transition: background 0.14s ease, border-color 0.14s ease;
 }
 #antigravity-ru-panel .agy-p-io-btn:hover {
-    background: rgba(138, 180, 248, 0.18);
+    background: rgba(var(--agy-accent-rgb), 0.18);
+    border-color: rgba(var(--agy-accent-rgb), 0.45);
 }
 #antigravity-ru-panel .agy-p-io-reset {
     color: #f28b82;
@@ -860,6 +1302,28 @@ function mountLangSwitcherUi() {
 }
 #antigravity-ru-panel .agy-p-io-reset:hover {
     background: rgba(242, 139, 130, 0.15);
+    border-color: rgba(242, 139, 130, 0.48);
+}
+@media (prefers-reduced-motion: reduce) {
+    #antigravity-ru-switcher-wrap,
+    #antigravity-ru-panel,
+    #antigravity-ru-panel .agy-p-switch::after,
+    #antigravity-ru-panel .agy-p-theme-card,
+    #antigravity-ru-panel .agy-p-fx-card,
+    #antigravity-ru-panel .agy-p-swatch {
+        transition: none;
+    }
+}
+@media (forced-colors: active) {
+    #antigravity-ru-panel,
+    #antigravity-ru-switcher-wrap {
+        backdrop-filter: none;
+        border: 2px solid CanvasText;
+    }
+    #antigravity-ru-panel .agy-p-theme-card[data-active="1"],
+    #antigravity-ru-panel .agy-p-fx-card[data-active="1"] {
+        outline: 2px solid Highlight;
+    }
 }
 `;
         (document.head || document.documentElement).appendChild(style);

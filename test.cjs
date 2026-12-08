@@ -96,7 +96,14 @@ function createSandboxWindow(initialLang, sharedNativeMap, sharedCookieJar) {
                 return child;
             },
             remove() {
-                if (this.id) elementsById.delete(this.id);
+                const dropIds = (node) => {
+                    if (!node || typeof node !== 'object') return;
+                    if (node.id) elementsById.delete(node.id);
+                    if (Array.isArray(node.childNodes)) {
+                        for (const ch of node.childNodes) dropIds(ch);
+                    }
+                };
+                dropIds(this);
                 if (this.parentElement && Array.isArray(this.parentElement.childNodes)) {
                     const idx = this.parentElement.childNodes.indexOf(this);
                     if (idx >= 0) this.parentElement.childNodes.splice(idx, 1);
@@ -644,7 +651,13 @@ test('settings & language persist across IDE restarts with new random localhost 
         chatFontScale: '100',
         codeLigatures: true,
         codeFolding: true,
-        turnNav: true
+        turnNav: true,
+        theme: 'default',
+        accent: 'blue',
+        ambientFx: 'none',
+        ambientIntensity: 'medium',
+        composerGlow: false,
+        autoHidePill: false
     };
     assert.deepStrictEqual(
         JSON.parse(JSON.stringify(s2.__antigravity_ru_settings.get())),
@@ -721,6 +734,81 @@ test('launch.cjs throttles auto-update checks (30 min TTL) and launch.vbs falls 
     const vbs = fs.readFileSync(path.join(__dirname, 'launch.vbs'), 'utf8');
     assert.ok(vbs.includes('On Error Resume Next'), 'launch.vbs must handle missing node gracefully');
     assert.ok(vbs.includes('Antigravity.exe'), 'launch.vbs must fall back directly to Antigravity.exe');
+});
+
+test('Visual Pack & Ambient FX: themes, accents, Fireflies/Stardust/Aurora lifecycle, reduced-motion, composer glow & auto-hide pill', () => {
+    const s = createSandboxWindow();
+    const fx = s.__antigravity_ru_fx;
+    assert.ok(fx, 'visual FX API should be exported');
+    assert.strictEqual(fx.getState().mode, 'none');
+    assert.strictEqual(s.__elementsById.has('antigravity-ru-fx-layer'), false, 'zero FX DOM nodes when mode is none');
+    assert.strictEqual(s.__elementsById.has('antigravity-ru-visual-style'), false, 'no extra visual style when all defaults');
+
+    // Visual tab and cards exist in upgraded settings panel
+    assert.ok(s.__elementsById.get('agy-ru-tab-visual'), 'visual FX tab should exist');
+    assert.ok(s.__elementsById.get('agy-ru-pane-visual'), 'visual FX pane should exist');
+    const nebulaCard = s.__elementsById.get('agy-ru-theme-midnight-nebula');
+    const violetSwatch = s.__elementsById.get('agy-ru-accent-violet');
+    const firefliesCard = s.__elementsById.get('agy-ru-fx-fireflies');
+    assert.ok(nebulaCard && violetSwatch && firefliesCard, 'theme, accent and FX cards should be mounted');
+
+    // Activate theme + accent + fireflies + composerGlow + autoHidePill
+    nebulaCard.click();
+    violetSwatch.click();
+    firefliesCard.click();
+    s.__antigravity_ru_settings.update({ composerGlow: true, autoHidePill: true, ambientIntensity: 'vivid' });
+
+    const cfg = s.__antigravity_ru_settings.get();
+    assert.strictEqual(cfg.theme, 'midnight-nebula');
+    assert.strictEqual(cfg.accent, 'violet');
+    assert.strictEqual(cfg.ambientFx, 'fireflies');
+    assert.strictEqual(cfg.ambientIntensity, 'vivid');
+    assert.strictEqual(cfg.composerGlow, true);
+    assert.strictEqual(cfg.autoHidePill, true);
+
+    const visualStyle = s.__elementsById.get('antigravity-ru-visual-style');
+    assert.ok(visualStyle, 'visual style tag should be injected');
+    assert.ok(visualStyle.textContent.includes('#070a15'), 'Midnight Nebula background should be applied');
+    assert.ok(visualStyle.textContent.includes('#7c3aed'), 'Violet accent solid color should be applied');
+    assert.ok(visualStyle.textContent.includes('agy-ru-composer-aura'), 'Composer glow animation should be injected');
+
+    const fxLayer = s.__elementsById.get('antigravity-ru-fx-layer');
+    assert.ok(fxLayer, 'FX layer should mount for fireflies');
+    assert.strictEqual(fxLayer.getAttribute('data-fx-mode'), 'fireflies');
+    assert.ok(s.__elementsById.get('antigravity-ru-fx-canvas'), 'Canvas should mount for fireflies');
+    assert.strictEqual(fx.getState().particleCount, 58, 'vivid fireflies count should be 58');
+
+    const pillWrap = s.__elementsById.get('antigravity-ru-switcher-wrap');
+    assert.strictEqual(pillWrap.getAttribute('data-autohide'), '1');
+
+    // Switch to Stardust and Aurora
+    s.__antigravity_ru_settings.update({ ambientFx: 'stardust', ambientIntensity: 'subtle' });
+    assert.strictEqual(fx.getState().mode, 'stardust');
+    assert.strictEqual(fx.getState().particleCount, 34);
+
+    s.__antigravity_ru_settings.update({ ambientFx: 'aurora' });
+    assert.strictEqual(fx.getState().mode, 'aurora');
+    assert.strictEqual(s.__elementsById.has('antigravity-ru-fx-canvas'), false, 'aurora uses pure CSS blobs without canvas');
+    assert.strictEqual(s.__elementsById.get('antigravity-ru-fx-layer').childNodes.length, 3);
+    assert.ok(s.__elementsById.get('antigravity-ru-visual-style').textContent.includes('agy-ru-aurora-drift-a'));
+
+    // Invalid visual values in JSON import sanitize cleanly to safe defaults
+    const imported = s.__antigravity_ru_settings.importJson(JSON.stringify({
+        theme: 'invalid-theme',
+        accent: 'neon-evil',
+        ambientFx: 'laggy-shader',
+        ambientIntensity: 'extreme'
+    }));
+    assert.strictEqual(imported.ok, true);
+    assert.strictEqual(s.__antigravity_ru_settings.get().theme, 'default');
+    assert.strictEqual(s.__antigravity_ru_settings.get().accent, 'blue');
+    assert.strictEqual(s.__antigravity_ru_settings.get().ambientFx, 'none');
+    assert.strictEqual(s.__antigravity_ru_settings.get().ambientIntensity, 'medium');
+
+    // Full teardown when reset to defaults
+    assert.strictEqual(s.__elementsById.has('antigravity-ru-fx-layer'), false, 'FX layer must be removed when ambientFx is none');
+    assert.strictEqual(s.__elementsById.has('antigravity-ru-visual-style'), false, 'visual style must be removed on all defaults');
+    assert.strictEqual(pillWrap.getAttribute('data-autohide'), '0');
 });
 
 test('all CLI scripts have valid JS syntax', () => {

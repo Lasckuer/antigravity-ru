@@ -14,10 +14,20 @@ const AGY_DEFAULT_SETTINGS = Object.freeze({
     chatFontScale: '100', // '90' | '100' | '110' | '120'
     codeLigatures: true,
     codeFolding: true,
-    turnNav: true
+    turnNav: true,
+    theme: 'default', // 'default' | 'obsidian-glass' | 'midnight-nebula' | 'emerald-terminal' | 'warm-night'
+    accent: 'blue', // 'blue' | 'violet' | 'emerald' | 'amber' | 'rose' | 'cyan'
+    ambientFx: 'none', // 'none' | 'fireflies' | 'stardust' | 'aurora'
+    ambientIntensity: 'medium', // 'subtle' | 'medium' | 'vivid'
+    composerGlow: false,
+    autoHidePill: false
 });
 
 const VALID_FONT_SCALES = new Set(['90', '100', '110', '120']);
+const VALID_THEMES = new Set(['default', 'obsidian-glass', 'midnight-nebula', 'emerald-terminal', 'warm-night']);
+const VALID_ACCENTS = new Set(['blue', 'violet', 'emerald', 'amber', 'rose', 'cyan']);
+const VALID_AMBIENT_FX = new Set(['none', 'fireflies', 'stardust', 'aurora']);
+const VALID_AMBIENT_INTENSITIES = new Set(['subtle', 'medium', 'vivid']);
 
 function readCookieValue(name) {
     try {
@@ -106,6 +116,12 @@ function sanitizeAgySettings(raw) {
     const width = src.chatWidth === 'wide' || src.chatWidth === 'full' ? src.chatWidth : 'default';
     const rawScale = src.chatFontScale !== undefined && src.chatFontScale !== null ? String(src.chatFontScale) : '100';
     const fontScale = VALID_FONT_SCALES.has(rawScale) ? rawScale : '100';
+    const theme = typeof src.theme === 'string' && VALID_THEMES.has(src.theme) ? src.theme : 'default';
+    const accent = typeof src.accent === 'string' && VALID_ACCENTS.has(src.accent) ? src.accent : 'blue';
+    const ambientFx = typeof src.ambientFx === 'string' && VALID_AMBIENT_FX.has(src.ambientFx) ? src.ambientFx : 'none';
+    const ambientIntensity = typeof src.ambientIntensity === 'string' && VALID_AMBIENT_INTENSITIES.has(src.ambientIntensity)
+        ? src.ambientIntensity
+        : 'medium';
     return {
         devRussian: Boolean(src.devRussian),
         secretGuard: src.secretGuard === undefined ? true : Boolean(src.secretGuard),
@@ -114,7 +130,13 @@ function sanitizeAgySettings(raw) {
         chatFontScale: fontScale,
         codeLigatures: src.codeLigatures === undefined ? true : Boolean(src.codeLigatures),
         codeFolding: src.codeFolding === undefined ? true : Boolean(src.codeFolding),
-        turnNav: src.turnNav === undefined ? true : Boolean(src.turnNav)
+        turnNav: src.turnNav === undefined ? true : Boolean(src.turnNav),
+        theme,
+        accent,
+        ambientFx,
+        ambientIntensity,
+        composerGlow: Boolean(src.composerGlow),
+        autoHidePill: Boolean(src.autoHidePill)
     };
 }
 
@@ -161,6 +183,9 @@ function updateAgySettings(patch, persist = true) {
 
     if (typeof applyZenUiStyles === 'function') {
         applyZenUiStyles(currentAgySettings);
+    }
+    if (typeof applyVisualSuite === 'function') {
+        applyVisualSuite(currentAgySettings);
     }
     if (typeof syncSecretGuardState === 'function') {
         syncSecretGuardState(currentAgySettings.secretGuard);

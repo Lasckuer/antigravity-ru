@@ -37,6 +37,7 @@ const MODULES = [
     'regex-rules.js',
     'dom-engine.js',
     'zen-ui.js',
+    'visual-fx.js',
     'secret-guard.js',
     'ui-switcher.js',
     'dev-collector.js',

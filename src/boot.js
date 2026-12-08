@@ -9,6 +9,7 @@
         if (typeof loadAgySettings === 'function') loadAgySettings();
         if (typeof readStoredLanguage === 'function') currentUiLang = readStoredLanguage();
         if (typeof applyZenUiStyles === 'function') applyZenUiStyles();
+        if (typeof applyVisualSuite === 'function') applyVisualSuite();
         if (typeof mountLangSwitcherUi === 'function') mountLangSwitcherUi();
         if (typeof mountSecretGuard === 'function') mountSecretGuard();
         if (typeof mountDevCollector === 'function') mountDevCollector();

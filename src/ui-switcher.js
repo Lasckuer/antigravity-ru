@@ -165,6 +165,8 @@ function syncSettingsPanelUi() {
     syncToggle('agy-ru-opt-codefold', cfg.codeFolding !== false);
     syncToggle('agy-ru-opt-turnnav', cfg.turnNav !== false);
     syncToggle('agy-ru-opt-glow', Boolean(cfg.composerGlow));
+    syncToggle('agy-ru-opt-cursorglow', Boolean(cfg.cursorGlow));
+    syncToggle('agy-ru-opt-typingsparks', Boolean(cfg.typingSparks));
     syncToggle('agy-ru-opt-autohide', Boolean(cfg.autoHidePill));
 
     const curTheme = cfg.theme || 'default';
@@ -517,9 +519,11 @@ function buildSettingsPanel() {
         ? AGY_FX_MODES
         : [
             { id: 'none', label: 'Выкл', hint: '0% CPU' },
-            { id: 'fireflies', label: 'Светлячки', hint: 'Живые огоньки' },
+            { id: 'fireflies', label: 'Светлячки', hint: 'Огоньки со шлейфом' },
             { id: 'stardust', label: 'Невесомость', hint: 'Космическая пыль' },
-            { id: 'aurora', label: 'Аврора', hint: 'Сияние фона' }
+            { id: 'constellation', label: 'Созвездия', hint: 'Нити и звёзды' },
+            { id: 'sakura', label: 'Лепестки', hint: 'Неоновый ветер' },
+            { id: 'aurora', label: 'Аврора', hint: 'Северное сияние' }
         ];
     fxList.forEach((fx) => {
         const card = document.createElement('button');
@@ -585,9 +589,25 @@ function buildSettingsPanel() {
     addSwitchRow(
         visualPane,
         'agy-ru-opt-glow',
-        'Аура поля ввода',
-        'Мягкое свечение рамки при фокусе на промпте',
+        'Призма поля ввода',
+        'Бегущая неоновая аура вокруг рамки промпта',
         () => updateAgySettings({ composerGlow: !getAgySettings().composerGlow }, true)
+    );
+
+    addSwitchRow(
+        visualPane,
+        'agy-ru-opt-cursorglow',
+        'Сияние курсора',
+        'Мягкий световой шлейф и волны при клике',
+        () => updateAgySettings({ cursorGlow: !getAgySettings().cursorGlow }, true)
+    );
+
+    addSwitchRow(
+        visualPane,
+        'agy-ru-opt-typingsparks',
+        'Искры при печати',
+        'Деликатные искры в чате при наборе и Enter',
+        () => updateAgySettings({ typingSparks: !getAgySettings().typingSparks }, true)
     );
 
     // --- Tab 3: Оформление ---
@@ -1137,6 +1157,22 @@ function mountLangSwitcherUi() {
         radial-gradient(circle at 65% 30%, rgba(var(--agy-accent-rgb), 0.95) 0%, transparent 32%),
         radial-gradient(circle at 78% 76%, rgba(255, 255, 255, 0.7) 0%, transparent 20%),
         linear-gradient(180deg, rgba(var(--agy-accent-rgb), 0.22), #090b13);
+}
+#antigravity-ru-panel .agy-p-fx-preview-constellation .agy-p-fx-orb {
+    background:
+        radial-gradient(circle at 26% 30%, #ffffff 0%, rgba(var(--agy-accent-rgb), 0.75) 18%, transparent 34%),
+        radial-gradient(circle at 74% 36%, #ffffff 0%, rgba(var(--agy-accent-rgb), 0.75) 18%, transparent 34%),
+        radial-gradient(circle at 50% 76%, #ffffff 0%, rgba(var(--agy-accent-rgb), 0.75) 18%, transparent 34%),
+        linear-gradient(145deg, transparent 46%, rgba(var(--agy-accent-rgb), 0.45) 49%, rgba(var(--agy-accent-rgb), 0.45) 51%, transparent 54%),
+        linear-gradient(35deg, transparent 46%, rgba(var(--agy-accent-rgb), 0.38) 49%, rgba(var(--agy-accent-rgb), 0.38) 51%, transparent 54%),
+        #070a14;
+}
+#antigravity-ru-panel .agy-p-fx-preview-sakura .agy-p-fx-orb {
+    background:
+        radial-gradient(ellipse 5px 3px at 34% 36%, rgba(253, 164, 195, 0.95) 0%, transparent 72%),
+        radial-gradient(ellipse 4px 2.5px at 68% 66%, rgba(244, 114, 182, 0.9) 0%, transparent 75%),
+        radial-gradient(ellipse 3.5px 2px at 66% 28%, rgba(255, 232, 240, 0.85) 0%, transparent 72%),
+        linear-gradient(135deg, rgba(244, 114, 182, 0.16), #110912);
 }
 #antigravity-ru-panel .agy-p-fx-preview-aurora .agy-p-fx-orb {
     background:

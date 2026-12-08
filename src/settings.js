@@ -17,16 +17,18 @@ const AGY_DEFAULT_SETTINGS = Object.freeze({
     turnNav: true,
     theme: 'default', // 'default' | 'obsidian-glass' | 'midnight-nebula' | 'emerald-terminal' | 'warm-night'
     accent: 'blue', // 'blue' | 'violet' | 'emerald' | 'amber' | 'rose' | 'cyan'
-    ambientFx: 'none', // 'none' | 'fireflies' | 'stardust' | 'aurora'
+    ambientFx: 'none', // 'none' | 'fireflies' | 'stardust' | 'constellation' | 'sakura' | 'aurora'
     ambientIntensity: 'medium', // 'subtle' | 'medium' | 'vivid'
     composerGlow: false,
+    cursorGlow: false,
+    typingSparks: false,
     autoHidePill: false
 });
 
 const VALID_FONT_SCALES = new Set(['90', '100', '110', '120']);
 const VALID_THEMES = new Set(['default', 'obsidian-glass', 'midnight-nebula', 'emerald-terminal', 'warm-night']);
 const VALID_ACCENTS = new Set(['blue', 'violet', 'emerald', 'amber', 'rose', 'cyan']);
-const VALID_AMBIENT_FX = new Set(['none', 'fireflies', 'stardust', 'aurora']);
+const VALID_AMBIENT_FX = new Set(['none', 'fireflies', 'stardust', 'constellation', 'sakura', 'aurora']);
 const VALID_AMBIENT_INTENSITIES = new Set(['subtle', 'medium', 'vivid']);
 
 function readCookieValue(name) {
@@ -136,6 +138,8 @@ function sanitizeAgySettings(raw) {
         ambientFx,
         ambientIntensity,
         composerGlow: Boolean(src.composerGlow),
+        cursorGlow: Boolean(src.cursorGlow),
+        typingSparks: Boolean(src.typingSparks),
         autoHidePill: Boolean(src.autoHidePill)
     };
 }

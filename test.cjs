@@ -657,6 +657,8 @@ test('settings & language persist across IDE restarts with new random localhost 
         ambientFx: 'none',
         ambientIntensity: 'medium',
         composerGlow: false,
+        cursorGlow: false,
+        typingSparks: false,
         autoHidePill: false
     };
     assert.deepStrictEqual(
@@ -736,12 +738,14 @@ test('launch.cjs throttles auto-update checks (30 min TTL) and launch.vbs falls 
     assert.ok(vbs.includes('Antigravity.exe'), 'launch.vbs must fall back directly to Antigravity.exe');
 });
 
-test('Visual Pack & Ambient FX: themes, accents, Fireflies/Stardust/Aurora lifecycle, reduced-motion, composer glow & auto-hide pill', () => {
+test('Visual Pack & Ambient FX: themes, accents, 6 FX scenes, Prism Composer Aura, cursor glow & typing sparks', () => {
     const s = createSandboxWindow();
     const fx = s.__antigravity_ru_fx;
     assert.ok(fx, 'visual FX API should be exported');
     assert.strictEqual(fx.getState().mode, 'none');
     assert.strictEqual(s.__elementsById.has('antigravity-ru-fx-layer'), false, 'zero FX DOM nodes when mode is none');
+    assert.strictEqual(s.__elementsById.has('antigravity-ru-aurora-layer'), false, 'zero aurora layer when mode is none');
+    assert.strictEqual(s.__elementsById.has('antigravity-ru-composer-aura'), false, 'zero composer aura when off');
     assert.strictEqual(s.__elementsById.has('antigravity-ru-visual-style'), false, 'no extra visual style when all defaults');
 
     // Visual tab and cards exist in upgraded settings panel
@@ -750,13 +754,33 @@ test('Visual Pack & Ambient FX: themes, accents, Fireflies/Stardust/Aurora lifec
     const nebulaCard = s.__elementsById.get('agy-ru-theme-midnight-nebula');
     const violetSwatch = s.__elementsById.get('agy-ru-accent-violet');
     const firefliesCard = s.__elementsById.get('agy-ru-fx-fireflies');
-    assert.ok(nebulaCard && violetSwatch && firefliesCard, 'theme, accent and FX cards should be mounted');
+    const constellationCard = s.__elementsById.get('agy-ru-fx-constellation');
+    const sakuraCard = s.__elementsById.get('agy-ru-fx-sakura');
+    assert.ok(nebulaCard && violetSwatch && firefliesCard && constellationCard && sakuraCard, 'all theme, accent and FX cards should be mounted');
 
-    // Activate theme + accent + fireflies + composerGlow + autoHidePill
+    // Verify resolveComposerCard targets outer rounded card instead of inner sharp wrapper
+    const outerCard = s.document.createElement('DIV');
+    outerCard.className = 'rounded-2xl border bg-surface';
+    outerCard.getBoundingClientRect = () => ({ left: 200, top: 640, width: 620, height: 112, bottom: 752 });
+    const innerWrapper = s.document.createElement('DIV');
+    innerWrapper.className = 'p-2';
+    innerWrapper.getBoundingClientRect = () => ({ left: 210, top: 660, width: 600, height: 34, bottom: 694 });
+    const promptInput = s.document.createElement('TEXTAREA');
+    outerCard.appendChild(innerWrapper);
+    innerWrapper.appendChild(promptInput);
+    assert.strictEqual(fx.resolveComposerCard(promptInput), outerCard, 'must resolve outer rounded composer card');
+
+    // Activate theme + accent + fireflies + composerGlow + cursorGlow + typingSparks + autoHidePill
     nebulaCard.click();
     violetSwatch.click();
     firefliesCard.click();
-    s.__antigravity_ru_settings.update({ composerGlow: true, autoHidePill: true, ambientIntensity: 'vivid' });
+    s.__antigravity_ru_settings.update({
+        composerGlow: true,
+        cursorGlow: true,
+        typingSparks: true,
+        autoHidePill: true,
+        ambientIntensity: 'vivid'
+    });
 
     const cfg = s.__antigravity_ru_settings.get();
     assert.strictEqual(cfg.theme, 'midnight-nebula');
@@ -764,13 +788,16 @@ test('Visual Pack & Ambient FX: themes, accents, Fireflies/Stardust/Aurora lifec
     assert.strictEqual(cfg.ambientFx, 'fireflies');
     assert.strictEqual(cfg.ambientIntensity, 'vivid');
     assert.strictEqual(cfg.composerGlow, true);
+    assert.strictEqual(cfg.cursorGlow, true);
+    assert.strictEqual(cfg.typingSparks, true);
     assert.strictEqual(cfg.autoHidePill, true);
 
     const visualStyle = s.__elementsById.get('antigravity-ru-visual-style');
     assert.ok(visualStyle, 'visual style tag should be injected');
     assert.ok(visualStyle.textContent.includes('#070a15'), 'Midnight Nebula background should be applied');
     assert.ok(visualStyle.textContent.includes('#7c3aed'), 'Violet accent solid color should be applied');
-    assert.ok(visualStyle.textContent.includes('agy-ru-composer-aura'), 'Composer glow animation should be injected');
+    assert.ok(visualStyle.textContent.includes('agy-ru-prism-spin'), 'Prism composer border spin CSS should be injected');
+    assert.ok(s.__elementsById.get('antigravity-ru-composer-aura'), 'Floating rounded composer aura overlay should mount');
 
     const fxLayer = s.__elementsById.get('antigravity-ru-fx-layer');
     assert.ok(fxLayer, 'FX layer should mount for fireflies');
@@ -781,15 +808,23 @@ test('Visual Pack & Ambient FX: themes, accents, Fireflies/Stardust/Aurora lifec
     const pillWrap = s.__elementsById.get('antigravity-ru-switcher-wrap');
     assert.strictEqual(pillWrap.getAttribute('data-autohide'), '1');
 
-    // Switch to Stardust and Aurora
+    // Switch across Constellation, Sakura, Stardust, and Aurora
+    constellationCard.click();
+    assert.strictEqual(fx.getState().mode, 'constellation');
+    assert.strictEqual(fx.getState().particleCount, 58);
+
+    sakuraCard.click();
+    assert.strictEqual(fx.getState().mode, 'sakura');
+    assert.strictEqual(fx.getState().particleCount, 44);
+
     s.__antigravity_ru_settings.update({ ambientFx: 'stardust', ambientIntensity: 'subtle' });
     assert.strictEqual(fx.getState().mode, 'stardust');
     assert.strictEqual(fx.getState().particleCount, 34);
 
-    s.__antigravity_ru_settings.update({ ambientFx: 'aurora' });
+    s.__antigravity_ru_settings.update({ ambientFx: 'aurora', cursorGlow: false, typingSparks: false });
     assert.strictEqual(fx.getState().mode, 'aurora');
-    assert.strictEqual(s.__elementsById.has('antigravity-ru-fx-canvas'), false, 'aurora uses pure CSS blobs without canvas');
-    assert.strictEqual(s.__elementsById.get('antigravity-ru-fx-layer').childNodes.length, 3);
+    assert.strictEqual(s.__elementsById.has('antigravity-ru-fx-canvas'), false, 'aurora alone uses pure CSS blobs without canvas');
+    assert.strictEqual(s.__elementsById.get('antigravity-ru-aurora-layer').childNodes.length, 3);
     assert.ok(s.__elementsById.get('antigravity-ru-visual-style').textContent.includes('agy-ru-aurora-drift-a'));
 
     // Invalid visual values in JSON import sanitize cleanly to safe defaults
@@ -806,7 +841,9 @@ test('Visual Pack & Ambient FX: themes, accents, Fireflies/Stardust/Aurora lifec
     assert.strictEqual(s.__antigravity_ru_settings.get().ambientIntensity, 'medium');
 
     // Full teardown when reset to defaults
-    assert.strictEqual(s.__elementsById.has('antigravity-ru-fx-layer'), false, 'FX layer must be removed when ambientFx is none');
+    assert.strictEqual(s.__elementsById.has('antigravity-ru-fx-layer'), false, 'FX layer must be removed when all canvas FX are off');
+    assert.strictEqual(s.__elementsById.has('antigravity-ru-aurora-layer'), false, 'Aurora layer must be removed when off');
+    assert.strictEqual(s.__elementsById.has('antigravity-ru-composer-aura'), false, 'Composer aura must be removed when off');
     assert.strictEqual(s.__elementsById.has('antigravity-ru-visual-style'), false, 'visual style must be removed on all defaults');
     assert.strictEqual(pillWrap.getAttribute('data-autohide'), '0');
 });

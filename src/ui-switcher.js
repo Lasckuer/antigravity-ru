@@ -152,7 +152,6 @@ function syncSettingsPanelUi() {
     syncToggle('agy-ru-opt-ligatures', cfg.codeLigatures !== false);
     syncToggle('agy-ru-opt-codefold', cfg.codeFolding !== false);
     syncToggle('agy-ru-opt-turnnav', cfg.turnNav !== false);
-    syncToggle('agy-ru-opt-collector', typeof window !== 'undefined' && window.__antigravity_ru_collector ? window.__antigravity_ru_collector.isEnabled() : false);
 
     const widthButtons = document.querySelectorAll('#antigravity-ru-panel [data-chat-width]');
     for (let i = 0; i < widthButtons.length; i++) {
@@ -345,19 +344,6 @@ function buildSettingsPanel() {
         'Dev-русский',
         'Оставлять Commit/Push/Branch/Workspace на EN',
         () => updateAgySettings({ devRussian: !getAgySettings().devRussian }, true)
-    );
-
-    addSwitchRow(
-        langPane,
-        'agy-ru-opt-collector',
-        'Сборщик строк (Dev)',
-        'Новые непереведённые фразы (Alt+Shift+U)',
-        () => {
-            if (typeof setCollectorEnabled === 'function') {
-                setCollectorEnabled(!(window.__antigravity_ru_collector && window.__antigravity_ru_collector.isEnabled()));
-                syncSettingsPanelUi();
-            }
-        }
     );
 
     // --- Tab 2: Оформление ---

@@ -204,6 +204,7 @@ test('tabbed settings panel switches tabs (click + arrow keys), hides inactive p
     const paneLang = win.__elementsById.get('agy-ru-pane-lang');
     const paneAppear = win.__elementsById.get('agy-ru-pane-appearance');
     const paneChat = win.__elementsById.get('agy-ru-pane-chat');
+    assert.strictEqual(win.__elementsById.has('agy-ru-opt-collector'), false, 'dev collector toggle should be hidden from settings panel');
 
     assert.strictEqual(tabLang.getAttribute('aria-selected'), 'true');
     assert.strictEqual(paneLang.hasAttribute('hidden'), false);

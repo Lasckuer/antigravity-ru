@@ -49,7 +49,7 @@ irm https://github.com/Lasckuer/antigravity-ru/releases/latest/download/install.
 curl -fsSL https://github.com/Lasckuer/antigravity-ru/releases/latest/download/install.sh | bash
 ```
 
-*(Можно указать конкретную версию: `install.ps1 -Tag v1.5.0` или `install.sh --tag v1.5.0`. На Windows патчер автоматически подключает тихий запуск к существующему ярлыку `Antigravity` в меню Пуск без создания лишних иконок на рабочем столе.)*
+*(Можно указать конкретную версию: `install.ps1 -Tag v1.5.1` или `install.sh --tag v1.5.1`. На Windows патчер автоматически подключает тихий запуск к существующему ярлыку `Antigravity` в меню Пуск без создания лишних иконок на рабочем столе.)*
 
 ---
 
@@ -74,7 +74,7 @@ curl -fsSL https://github.com/Lasckuer/antigravity-ru/releases/latest/download/i
 | Переключить язык **`RU` ↔ `EN`** | **`Alt+Shift+L`** или ЛКМ по капсуле `RU` |
 | Открыть панель настроек | Клик по **`⚙`** или ПКМ по капсуле `RU` (`Esc` — закрыть) |
 | Переход к предыдущему / следующему промпту | **`Alt+↑`** / **`Alt+↓`** |
-| Включить / выключить dev-сборщик строк | **`Alt+Shift+U`** или тумблер на вкладке «Язык» |
+| Включить / выключить dev-сборщик строк | **`Alt+Shift+U`** |
 
 ---
 

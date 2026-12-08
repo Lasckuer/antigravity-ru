@@ -4618,7 +4618,7 @@ const dictUi = {
     "long pages like this one will be broken down into outlines and read as needed. read more at our": "Длинные страницы, подобные этой, будут разбиваться на структуру и читаться по мере необходимости. Подробнее см. в нашем",
     "the hub sent an unexpected response.": "Центр управления вернул неожиданный ответ.",
 
-    // === AntiGravity 2.34.0: Orchestrator Settings, Thinking Effort, Sidebar Customize, Filter/Sort, Input Box, Permissions & UI Plugins ===
+    // === Antigravity 2.34.0: Orchestrator Settings, Thinking Effort, Sidebar Customize, Filter/Sort, Input Box, Permissions & UI Plugins ===
     "orchestrator settings": "Настройки оркестратора",
     "choose the models orchestrator uses. a larger, smarter orchestrator model with a faster, cheaper executor gives high quality for fewer tokens.": "Выберите модели, которые использует Оркестратор. Более крупная и умная модель-оркестратор в паре с более быстрым и дешёвым исполнителем обеспечивает высокое качество при меньшем расходе токенов.",
     "orchestrator model": "Модель оркестратора",
@@ -4738,7 +4738,7 @@ const dictUi = {
     "equip your agent with current sdk patterns, cli workflows, model identifiers, and live documentation lookup for building with the": "Оснастите вашего агента актуальными шаблонами SDK, сценариями CLI, идентификаторами моделей и поиском по живой документации для работы с",
     "equip your agent with current sdk patterns, cli workflows, model identifiers, and live documentation lookup for building with the gemini api.": "Оснастите вашего агента актуальными шаблонами SDK, сценариями CLI, идентификаторами моделей и поиском по живой документации для работы с Gemini API.",
 
-    // === AntiGravity 2.35.0: Running Locks, Inbox Mode / Auto-Resolve, Plugin Permissions, Dictation Languages, Orchestrator Selection, Agents & Viewers ===
+    // === Antigravity 2.35.0: Running Locks, Inbox Mode / Auto-Resolve, Plugin Permissions, Dictation Languages, Orchestrator Selection, Agents & Viewers ===
     "model cannot be changed while the agent is running": "Нельзя сменить модель, пока агент работает",
     "permissions cannot be changed while the agent is running": "Нельзя изменить разрешения, пока агент работает",
     "agent finished. queued messages send after background work finishes.": "Агент завершил работу. Сообщения в очереди отправятся после завершения фоновых задач.",
@@ -4848,7 +4848,7 @@ const dictUi = {
     "direct network access is blocked in sandbox preview": "Прямой сетевой доступ заблокирован в предпросмотре песочницы",
     "synchronous xmlhttprequest is blocked in sandbox preview": "Синхронный XMLHttpRequest заблокирован в предпросмотре песочницы",
     "never": "Никогда",
-    // === AntiGravity 2.35.2 + Plugin README Headings ===
+    // === Antigravity 2.35.2 + Plugin README Headings ===
     "applies to /btw and messages sent after this turn": "Применяется к /btw и сообщениям, отправленным после этого хода",
     "applies to messages sent after this turn": "Применяется к сообщениям, отправленным после этого хода",
     "sign-in": "Вход в аккаунт",
@@ -4871,7 +4871,7 @@ const dictUi = {
     ". you can control this from your settings at any point.": ". Вы можете изменить это в настройках в любой момент.",
     "you can control this from your settings at any point.": "Вы можете изменить это в настройках в любой момент.",
     "(excluding product analytics data)": "(за исключением данных продуктовой аналитики)",
-    // === v3.9.0: AntiGravity v44.9.1 UI Complete Scan (Context Window, Runtime Secrets & Env Vars, Cloud Agents Data, Banked Resets, Gemini API Key, Site Access, Computer Use, Workspace Trust, Voice & Feedback) ===
+    // === v3.9.0: Antigravity v44.9.1 UI Complete Scan (Context Window, Runtime Secrets & Env Vars, Cloud Agents Data, Banked Resets, Gemini API Key, Site Access, Computer Use, Workspace Trust, Voice & Feedback) ===
     "context window": "Окно контекста",
     "compacted since the last response; counts update after the next one.": "Сжато после последнего ответа; счётчики обновятся после следующего.",
     "configure global network secrets and environment variables for your cloud environments.": "Настройте глобальные сетевые секреты и переменные окружения для ваших облачных сред.",

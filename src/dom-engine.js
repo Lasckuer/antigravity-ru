@@ -2569,7 +2569,7 @@ function translateTextNode(node) {
         const isRuLang = (activeLang === 'ru');
         const activeDict = getActiveDictionary();
 
-        // Context-aware 12-language translation for native AntiGravity Context Window popup
+        // Context-aware 12-language translation for native Antigravity Context Window popup
         // (avoids translating "Free" [available tokens] as "Бесплатно" [free of charge] and handles split text nodes)
         if (!translated && pEl && typeof pEl.closest === 'function' && pEl.closest('[data-testid="context-usage-panel"]')) {
             const ctxPack = {

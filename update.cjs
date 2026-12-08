@@ -2,7 +2,7 @@
 'use strict';
 
 /**
- * Verified self-updater for AntiGravity RU (zero external dependencies, zero eval).
+ * Verified self-updater for Antigravity RU (zero external dependencies, zero eval).
  *
  * Security invariants:
  *   - Only fetches immutable GitHub Releases (never pulls mutable main branch)
@@ -15,7 +15,7 @@
  *   node update.cjs                  Check GitHub Releases, verify SHA-256, update, patch & restart IDE
  *   node update.cjs --check          Only check whether a newer release is available
  *   node update.cjs --tag v1.4.0     Install/switch to a specific release tag
- *   node update.cjs --no-restart     Do not automatically close/relaunch running AntiGravity
+ *   node update.cjs --no-restart     Do not automatically close/relaunch running Antigravity
  *   node update.cjs --force          Force update even if already on the same version or inside a .git repo
  */
 
@@ -234,7 +234,7 @@ async function checkAndUpdate(options = {}) {
         return { updated: false, reason: 'update-available', currentVer, latestTag: releaseTag };
     }
 
-    log(`Updating AntiGravity RU: v${currentVer} -> ${releaseTag}...`);
+    log(`Updating Antigravity RU: v${currentVer} -> ${releaseTag}...`);
 
     const stageDir = path.join(os.tmpdir(), `antigravity-ru-update-${process.pid}-${Date.now()}`);
     fs.mkdirSync(stageDir, { recursive: true });

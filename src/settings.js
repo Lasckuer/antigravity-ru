@@ -1,7 +1,7 @@
 // Local settings store & Dev-Russian terminology preset (100% local, zero network)
 // 3-tier persistence:
 //   1. Electron native app_storage.json (via allowlisted window.__antigravity_ru_storage in preload.js)
-//   2. Host-scoped document.cookie (survives AntiGravity's random localhost:<port> changes)
+//   2. Host-scoped document.cookie (survives Antigravity's random localhost:<port> changes)
 //   3. localStorage (same-origin cache & cross-window sync)
 
 const AGY_SETTINGS_STORAGE_KEY = 'antigravity_ru_settings_v1';

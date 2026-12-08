@@ -189,7 +189,7 @@ function buildSettingsPanel() {
     const title = document.createElement('h2');
     title.id = 'agy-ru-panel-title';
     title.className = 'agy-p-title';
-    title.textContent = 'AntiGravity RU';
+    title.textContent = 'Antigravity RU';
     titleWrap.appendChild(title);
     const ver = typeof AGY_RU_VERSION === 'string' && AGY_RU_VERSION ? AGY_RU_VERSION : '';
     if (ver) {
@@ -197,7 +197,7 @@ function buildSettingsPanel() {
         verBadge.id = 'agy-ru-version';
         verBadge.className = 'agy-p-ver';
         verBadge.textContent = 'v' + ver;
-        verBadge.title = 'Версия AntiGravity RU';
+        verBadge.title = 'Версия Antigravity RU';
         titleWrap.appendChild(verBadge);
     }
     const closeBtn = document.createElement('button');
@@ -219,7 +219,7 @@ function buildSettingsPanel() {
     const tablist = document.createElement('div');
     tablist.className = 'agy-p-tabs';
     tablist.setAttribute('role', 'tablist');
-    tablist.setAttribute('aria-label', 'Разделы настроек AntiGravity RU');
+    tablist.setAttribute('aria-label', 'Разделы настроек Antigravity RU');
 
     const panes = {};
     for (let i = 0; i < AGY_PANEL_TABS.length; i++) {
@@ -902,7 +902,7 @@ function mountLangSwitcherUi() {
         gear.type = 'button';
         gear.textContent = '⚙';
         const verSuffix = typeof AGY_RU_VERSION === 'string' && AGY_RU_VERSION ? ` (v${AGY_RU_VERSION})` : '';
-        gear.title = `Настройки AntiGravity RU${verSuffix}`;
+        gear.title = `Настройки Antigravity RU${verSuffix}`;
         gear.addEventListener('click', (ev) => {
             ev.preventDefault();
             ev.stopPropagation();

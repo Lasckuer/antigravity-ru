@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Безопасный установщик AntiGravity RU для macOS и Linux с проверкой SHA256SUMS.txt из GitHub Releases.
+# Безопасный установщик Antigravity RU для macOS и Linux с проверкой SHA256SUMS.txt из GitHub Releases.
 #
 # Использование:
 #   curl -fsSL https://github.com/Lasckuer/antigravity-ru/releases/latest/download/install.sh | bash
@@ -206,12 +206,12 @@ echo "[antigravity-ru] Applying Russian localization..."
 PATCH_RC=0
 node "${PATCH_ARGS[@]}" || PATCH_RC=$?
 if [[ "$PATCH_RC" -eq 2 ]]; then
-    echo "[antigravity-ru] WARNING: Files for ${TAG} were installed, but app.asar was NOT patched because AntiGravity is still running."
-    echo "  Close AntiGravity completely, then run: cd \"${INSTALL_DIR}\" && npm run patch"
+    echo "[antigravity-ru] WARNING: Files for ${TAG} were installed, but app.asar was NOT patched because Antigravity is still running."
+    echo "  Close Antigravity completely, then run: cd \"${INSTALL_DIR}\" && npm run patch"
 elif [[ "$PATCH_RC" -ne 0 ]]; then
     exit "$PATCH_RC"
 else
-    echo "[antigravity-ru] Done! Installed and applied AntiGravity RU ${TAG} in ${INSTALL_DIR}"
+    echo "[antigravity-ru] Done! Installed and applied Antigravity RU ${TAG} in ${INSTALL_DIR}"
 fi
 echo "  Launch with auto-update:  cd \"${INSTALL_DIR}\" && npm run launch"
 echo "  Manual update & restart:  cd \"${INSTALL_DIR}\" && npm run update"

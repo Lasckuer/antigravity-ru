@@ -670,7 +670,7 @@ test('verified installers exist, enforce SHA256SUMS.txt, support auto-restart & 
     }
     const ps1Buf = fs.readFileSync(path.join(__dirname, 'install.ps1'));
     const ps1Str = ps1Buf.toString('utf8');
-    assert.strictEqual(ps1Str.includes('AntiGravity (RU).lnk'), false, 'install.ps1 must not create a duplicate Desktop shortcut');
+    assert.strictEqual(ps1Str.includes('Antigravity (RU).lnk'), false, 'install.ps1 must not create a duplicate Desktop shortcut');
     assert.ok(ps1Str.includes('--no-shortcut'), 'install.ps1 must forward -NoShortcut to patcher.cjs');
     assert.strictEqual(typeof require('./patcher.cjs').syncWindowsShortcuts, 'function', 'patcher.cjs must export syncWindowsShortcuts');
     assert.strictEqual(

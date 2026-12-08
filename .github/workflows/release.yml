@@ -64,9 +64,9 @@ jobs:
             const esc = ver.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
             const re = new RegExp("## \\[" + esc + "\\][^\\n]*\\n([\\s\\S]*?)(?=\\n---\\n|\\n## \\[|$)");
             const m = changelog.match(re);
-            const section = m ? m[1].trim() : ("Релиз AntiGravity RU " + tag);
+            const section = m ? m[1].trim() : ("Релиз Antigravity RU " + tag);
             const notes = [
-              "## 🇷🇺 AntiGravity RU " + tag,
+              "## 🇷🇺 Antigravity RU " + tag,
               "",
               section,
               "",
@@ -95,6 +95,6 @@ jobs:
             gh release upload "$TAG_NAME" ru-localization.js install.ps1 install.sh SHA256SUMS.txt --clobber
           else
             gh release create "$TAG_NAME" ru-localization.js install.ps1 install.sh SHA256SUMS.txt \
-              --title "AntiGravity RU $TAG_NAME" \
+              --title "Antigravity RU $TAG_NAME" \
               --notes-file release_notes.md
           fi

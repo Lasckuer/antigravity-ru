@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Safe AntiGravity RU installer for Windows with SHA256SUMS.txt verification from GitHub Releases.
+    Safe Antigravity RU installer for Windows with SHA256SUMS.txt verification from GitHub Releases.
 
 .EXAMPLE
     irm https://github.com/Lasckuer/antigravity-ru/releases/latest/download/install.ps1 | iex
@@ -176,10 +176,10 @@ try {
     }
 
     if ($patchPendingRestart) {
-        Write-Warn "Files for AntiGravity RU $ReleaseTag were installed, but app.asar was NOT patched because AntiGravity is still running (check the system tray)."
-        Write-Host "  Close AntiGravity completely, then launch Antigravity or run: cd `"$InstallDir`"; npm run patch"
+        Write-Warn "Files for Antigravity RU $ReleaseTag were installed, but app.asar was NOT patched because Antigravity is still running (check the system tray)."
+        Write-Host "  Close Antigravity completely, then launch Antigravity or run: cd `"$InstallDir`"; npm run patch"
     } else {
-        Write-Ok "AntiGravity RU $ReleaseTag installed and applied successfully!"
+        Write-Ok "Antigravity RU $ReleaseTag installed and applied successfully!"
     }
     Write-Host "  Install directory: $InstallDir"
     Write-Host "  Launch IDE:        use your normal Start Menu / Desktop 'Antigravity' shortcut (auto-checks updates)"

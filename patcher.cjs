@@ -2,7 +2,7 @@
 'use strict';
 
 /**
- * Minimal, safe Russian localization patcher for Google AntiGravity (Windows / macOS / Linux).
+ * Minimal, safe Russian localization patcher for Google Antigravity (Windows / macOS / Linux).
  *
  * Patches ONLY Russian UI localization and native Electron menus/dialogs:
  *   - Zero HTTP servers, zero MCP servers, zero auto-updaters, zero CDP, zero IPC code-exec backdoors
@@ -12,7 +12,7 @@
  *
  * Usage:
  *   node patcher.cjs               Build and apply Russian localization (requires IDE closed; exits 2 if running)
- *   node patcher.cjs --restart     Close running AntiGravity (incl. tray), apply patch, and relaunch automatically
+ *   node patcher.cjs --restart     Close running Antigravity (incl. tray), apply patch, and relaunch automatically
  *   node patcher.cjs --no-shortcut Do not modify existing Windows Antigravity shortcuts
  *   node patcher.cjs --ensure      Fast no-op if already up to date; auto-rebuilds & repatches if IDE or src updated
  *   node patcher.cjs --build-only  Only build dist/app.asar.patched without modifying resources/app.asar
@@ -196,7 +196,7 @@ async function stopAntigravity(appBundle, { timeoutMs = 8000 } = {}) {
         return { stopped: true, wasRunning: false };
     }
 
-    console.log('[patcher] Closing AntiGravity gracefully...');
+    console.log('[patcher] Closing Antigravity gracefully...');
     const tryExec = (cmd, args) => {
         try {
             execFileSync(cmd, args, { windowsHide: true, stdio: 'ignore' });
@@ -222,7 +222,7 @@ async function stopAntigravity(appBundle, { timeoutMs = 8000 } = {}) {
 
     // Force-close remaining tray/background processes if still alive
     if (isAntigravityRunning(appBundle)) {
-        console.log('[patcher] Closing remaining AntiGravity background/tray processes...');
+        console.log('[patcher] Closing remaining Antigravity background/tray processes...');
         if (isWin) {
             tryExec('taskkill', ['/IM', 'Antigravity.exe', '/T', '/F']);
         } else if (isMac) {
@@ -247,7 +247,7 @@ async function stopAntigravity(appBundle, { timeoutMs = 8000 } = {}) {
 function resolveLaunchCommand(appBundle) {
     if (isMac) {
         if (!fs.existsSync(appBundle)) {
-            throw new Error(`AntiGravity app bundle not found: ${appBundle}`);
+            throw new Error(`Antigravity app bundle not found: ${appBundle}`);
         }
         return { cmd: 'open', args: ['-a', appBundle] };
     }
@@ -255,7 +255,7 @@ function resolveLaunchCommand(appBundle) {
     if (isWin) {
         const exe = path.join(appBundle, 'Antigravity.exe');
         if (!fs.existsSync(exe)) {
-            throw new Error(`AntiGravity.exe not found: ${exe}`);
+            throw new Error(`Antigravity.exe not found: ${exe}`);
         }
         return { cmd: exe, args: [] };
     }
@@ -267,7 +267,7 @@ function resolveLaunchCommand(appBundle) {
     ];
     const bin = candidates.find((p) => fs.existsSync(p));
     if (!bin) {
-        throw new Error(`AntiGravity binary not found in: ${appBundle}`);
+        throw new Error(`Antigravity binary not found in: ${appBundle}`);
     }
     return { cmd: bin, args: [] };
 }
@@ -308,7 +308,7 @@ function syncWindowsShortcuts(mode, appBundle) {
         '$appDir = $env:AG_SH_APPDIR',
         '$wsh = New-Object -ComObject WScript.Shell',
         '$desktop = [Environment]::GetFolderPath("Desktop")',
-        '$legacyLnk = if ($desktop) { Join-Path $desktop "AntiGravity (RU).lnk" } else { "" }',
+        '$legacyLnk = if ($desktop) { Join-Path $desktop "Antigravity (RU).lnk" } else { "" }',
         '$removedLegacy = $false',
         'if ($legacyLnk -and (Test-Path -LiteralPath $legacyLnk)) {',
         '  try {',
@@ -916,7 +916,7 @@ function showStatus(paths) {
     const embeddedHash = exists ? getEmbeddedBundleHash(paths.asarPath) : null;
     const localHash = fs.existsSync(BUNDLE_FILE) ? fileSha256(BUNDLE_FILE) : null;
     const bundleSync = !exists ? 'n/a' : (!embeddedHash ? 'unpatched' : (localHash && embeddedHash === localHash ? 'up-to-date' : 'outdated'));
-    console.log(`AntiGravity RU v${readOwnVersion()} Status (tested AntiGravity ${TESTED_HOST_RANGE}):`);
+    console.log(`Antigravity RU v${readOwnVersion()} Status (tested Antigravity ${TESTED_HOST_RANGE}):`);
     console.log(`  App path:     ${paths.appBundle}`);
     console.log(`  app.asar:     ${exists ? `found (v${curVer || 'unknown'}, patched=${isAsarPatched(paths.asarPath)})` : 'NOT FOUND'}`);
     console.log(`  app.asar.bak: ${bakExists ? `found (v${bakVer || 'unknown'}, patched=${isAsarPatched(paths.bakPath)})` : 'none'}`);
@@ -936,7 +936,7 @@ function runDoctor(paths = resolveAppPaths(), { silent = false } = {}) {
 
     const exists = fs.existsSync(paths.asarPath);
     const curVer = exists ? readAsarPkgVersion(paths.asarPath) : null;
-    add(exists ? 'OK' : 'FAIL', 'AntiGravity app.asar', exists ? `${paths.asarPath} (v${curVer || 'unknown'})` : `NOT FOUND at ${paths.asarPath}`);
+    add(exists ? 'OK' : 'FAIL', 'Antigravity app.asar', exists ? `${paths.asarPath} (v${curVer || 'unknown'})` : `NOT FOUND at ${paths.asarPath}`);
 
     if (exists) {
         try {
@@ -963,7 +963,7 @@ function runDoctor(paths = resolveAppPaths(), { silent = false } = {}) {
         } else {
             const localHash = fileSha256(BUNDLE_FILE);
             if (!embeddedHash) {
-                add('WARN', 'Patch status', 'AntiGravity is currently unpatched (run npm run patch)');
+                add('WARN', 'Patch status', 'Antigravity is currently unpatched (run npm run patch)');
             } else if (embeddedHash === localHash) {
                 add('OK', 'Patch status', `up-to-date (sha256=${localHash.slice(0, 12)})`);
             } else {
@@ -972,12 +972,12 @@ function runDoctor(paths = resolveAppPaths(), { silent = false } = {}) {
         }
 
         const running = isAntigravityRunning(paths.appBundle);
-        add(running ? 'WARN' : 'OK', 'IDE process', running ? 'AntiGravity is running (close before patching)' : 'closed (safe to patch)');
+        add(running ? 'WARN' : 'OK', 'IDE process', running ? 'Antigravity is running (close before patching)' : 'closed (safe to patch)');
     }
 
     const ok = checks.every((c) => c.level !== 'FAIL');
     if (!silent) {
-        console.log(`AntiGravity RU v${readOwnVersion()} Doctor (tested AntiGravity ${TESTED_HOST_RANGE}):`);
+        console.log(`Antigravity RU v${readOwnVersion()} Doctor (tested Antigravity ${TESTED_HOST_RANGE}):`);
         for (const c of checks) {
             console.log(`  [${c.level.padEnd(4)}] ${c.name}: ${c.detail}`);
         }
@@ -994,7 +994,7 @@ function runUnpatch(paths) {
         throw new Error(`Refusing to restore ${paths.bakPath}: backup appears to be patched.`);
     }
     if (isAntigravityRunning(paths.appBundle)) {
-        throw new Error('Close AntiGravity before running --unpatch.');
+        throw new Error('Close Antigravity before running --unpatch.');
     }
     const curVer = fs.existsSync(paths.asarPath) ? readAsarPkgVersion(paths.asarPath) : null;
     const bakVer = readAsarPkgVersion(paths.bakPath);
@@ -1016,7 +1016,7 @@ async function runPatch(paths, options = {}) {
     const noShortcut = options.noShortcut !== undefined ? options.noShortcut : process.argv.includes('--no-shortcut');
 
     if (!fs.existsSync(paths.asarPath)) {
-        throw new Error(`AntiGravity app.asar not found at: ${paths.asarPath}. Set AG_APP_DIR (or AG_APP_BUNDLE on macOS).`);
+        throw new Error(`Antigravity app.asar not found at: ${paths.asarPath}. Set AG_APP_DIR (or AG_APP_BUNDLE on macOS).`);
     }
     if (!fs.existsSync(BUNDLE_FILE)) {
         buildBundle();
@@ -1081,11 +1081,11 @@ async function runPatch(paths, options = {}) {
                 const stopRes = await stopAntigravity(paths.appBundle);
                 wasRunning = stopRes.wasRunning;
                 if (!stopRes.stopped) {
-                    console.log('[patcher] Could not close AntiGravity automatically. Close it (including system tray) and re-run `npm run patch`.');
+                    console.log('[patcher] Could not close Antigravity automatically. Close it (including system tray) and re-run `npm run patch`.');
                     return { applied: false, reason: 'ide-running' };
                 }
             } else {
-                console.log('[patcher] AntiGravity is currently running (check system tray). Close it and re-run `npm run patch`, or use `node patcher.cjs --restart`.');
+                console.log('[patcher] Antigravity is currently running (check system tray). Close it and re-run `npm run patch`, or use `node patcher.cjs --restart`.');
                 return { applied: false, reason: 'ide-running' };
             }
         }
@@ -1111,7 +1111,7 @@ async function runPatch(paths, options = {}) {
                 console.log(`[patcher] Hooked existing Antigravity shortcut(s) -> launch.vbs (${shRes.updated.length}).`);
             }
             if (shRes.removedLegacy) {
-                console.log('[patcher] Removed legacy Desktop shortcut "AntiGravity (RU).lnk".');
+                console.log('[patcher] Removed legacy Desktop shortcut "Antigravity (RU).lnk".');
             }
         }
 
@@ -1119,10 +1119,10 @@ async function runPatch(paths, options = {}) {
         if (isRestart && wasRunning) {
             try {
                 const cmd = await launchAntigravityDetached(paths.appBundle);
-                console.log(`[patcher] Relaunched AntiGravity (${cmd})`);
+                console.log(`[patcher] Relaunched Antigravity (${cmd})`);
                 relaunched = true;
             } catch (err) {
-                console.error('[patcher] Patch applied, but failed to relaunch AntiGravity:', err.message);
+                console.error('[patcher] Patch applied, but failed to relaunch Antigravity:', err.message);
             }
         }
         return { applied: true, ideVersion: curVer, bundleSha256, relaunched };
@@ -1135,7 +1135,7 @@ async function runPatch(paths, options = {}) {
 
 async function ensurePatched(paths = resolveAppPaths()) {
     if (!fs.existsSync(paths.asarPath)) {
-        throw new Error(`AntiGravity app.asar not found at: ${paths.asarPath}`);
+        throw new Error(`Antigravity app.asar not found at: ${paths.asarPath}`);
     }
 
     const sourcesSha256 = computeSourcesHash();
@@ -1158,7 +1158,7 @@ async function ensurePatched(paths = resolveAppPaths()) {
     }
 
     if (isAntigravityRunning(paths.appBundle)) {
-        console.log('[patcher] Update needed, but AntiGravity is running — skipping live overwrite.');
+        console.log('[patcher] Update needed, but Antigravity is running — skipping live overwrite.');
         return { action: 'skipped-running', bundleSha256 };
     }
 

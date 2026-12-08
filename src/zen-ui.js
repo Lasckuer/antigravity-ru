@@ -389,7 +389,7 @@ function applyZenUiStyles(settings) {
     if (wideOn) {
         const maxWidth = cfg.chatWidth === 'full' ? 'calc(100% - 32px)' : '1120px';
         rules.push(`
-/* AntiGravity RU: adaptive chat column width */
+/* Antigravity RU: adaptive chat column width */
 [data-agy-ru-wide="1"] {
     max-width: ${maxWidth} !important;
     width: 100% !important;
@@ -399,7 +399,7 @@ function applyZenUiStyles(settings) {
 
     if (hideUpgradeOn) {
         rules.push(`
-/* AntiGravity RU: hide promotional Upgrade banners (keeps View usage & model list intact) */
+/* Antigravity RU: hide promotional Upgrade banners (keeps View usage & model list intact) */
 [data-agy-ru-upgrade-hidden="1"],
 [data-testid="upgrade-banner"],
 [data-testid="upgrade-cta"],
@@ -411,7 +411,7 @@ function applyZenUiStyles(settings) {
 
     if (fontScale) {
         rules.push(`
-/* AntiGravity RU: chat typography scale */
+/* Antigravity RU: chat typography scale */
 [data-testid="agent-response"],
 [data-testid="user-message-content"],
 [data-bubble-side="agent"],
@@ -424,7 +424,7 @@ function applyZenUiStyles(settings) {
 
     if (disableLigatures) {
         rules.push(`
-/* AntiGravity RU: disable code ligatures */
+/* Antigravity RU: disable code ligatures */
 code, pre, .code-block, .monaco-editor {
     font-variant-ligatures: none !important;
     font-feature-settings: "liga" 0, "calt" 0 !important;
@@ -434,7 +434,7 @@ code, pre, .code-block, .monaco-editor {
 
     if (codeFoldingOn) {
         rules.push(`
-/* AntiGravity RU: sticky header & manual folding for long code blocks (>= ${CODE_FOLD_MIN_LINES} lines) */
+/* Antigravity RU: sticky header & manual folding for long code blocks (>= ${CODE_FOLD_MIN_LINES} lines) */
 pre[data-agy-ru-code-foldable="1"] {
     position: relative;
 }
@@ -484,7 +484,7 @@ pre[data-agy-ru-code-folded="1"]::after {
 
     if (turnNavOn) {
         rules.push(`
-/* AntiGravity RU: turn navigation highlight */
+/* Antigravity RU: turn navigation highlight */
 [data-agy-ru-turn-focus="1"] {
     outline: 2px solid rgba(138, 180, 248, 0.85) !important;
     outline-offset: 3px !important;

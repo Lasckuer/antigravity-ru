@@ -2,11 +2,11 @@
 'use strict';
 
 /**
- * Smart 1-click launcher for Google AntiGravity:
+ * Smart 1-click launcher for Google Antigravity:
  *   1. Quickly checks GitHub Releases (at most once per 30 min, 2.5s timeout, SHA256SUMS.txt verified)
  *      unless `--no-update` or `AG_NO_AUTO_UPDATE=1` is set (skipped in local `.git` dev checkouts).
- *   2. Ensures Russian localization is built and up to date (auto-repatches if AntiGravity updated).
- *   3. Launches (or restarts) AntiGravity detached and verifies the child process spawned.
+ *   2. Ensures Russian localization is built and up to date (auto-repatches if Antigravity updated).
+ *   3. Launches (or restarts) Antigravity detached and verifies the child process spawned.
  */
 
 const fs = require('fs');
@@ -77,7 +77,7 @@ async function main() {
                 alreadyRelaunched = wasRunning;
             }
         } catch (err) {
-            // Never block launching AntiGravity if offline or GitHub is unreachable
+            // Never block launching Antigravity if offline or GitHub is unreachable
             console.error('[launch] Auto-update check skipped:', err.message);
         }
     }
@@ -103,7 +103,7 @@ async function main() {
     }
 
     const cmd = await launchAntigravityDetached(paths.appBundle);
-    console.log(`[launch] Started AntiGravity (${cmd})`);
+    console.log(`[launch] Started Antigravity (${cmd})`);
 }
 
 if (require.main === module) {

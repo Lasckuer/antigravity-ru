@@ -8334,7 +8334,7 @@ const regexTranslations = [
         pattern: /^(\d+)\s+demoted$/i,
         replace: (m) => `${m[1]} понижено`
     },
-    // === AntiGravity 2.35.0 Dynamic UI Templates ===
+    // === Antigravity 2.35.0 Dynamic UI Templates ===
     {
         // "Worked for 12s" / "Worked for 2m 15s · 4 tools"
         pattern: /^Worked\s+for\s+((?:<\s*)?\d+(?:\.\d+)?\s*(?:s|sec|secs|m|min|mins|h|hr|hrs|d|ms)(?:\s+\d+\s*(?:s|sec|m|min|h|hr))?)(?:\s*[·•]\s*(.+))?$/i,

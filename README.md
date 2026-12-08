@@ -1,8 +1,8 @@
 <div align="center">
 
-# 🇷🇺 AntiGravity RU
+# 🇷🇺 Antigravity RU
 
-**Чистый локальный русификатор и UX-инструменты для Google AntiGravity 2.0**  
+**Чистый локальный русификатор и UX-инструменты для Google Antigravity 2.0**  
 *(Windows · macOS · Linux · 0 телеметрии · 0 открытых портов)*
 
 [![Mentioned in Awesome Antigravity Plugins](https://img.shields.io/badge/Awesome-Antigravity%20Plugins-6366f1?style=flat-square&logo=google&logoColor=white)](https://github.com/biTQ-m/awesome-antigravity-plugins)
@@ -14,29 +14,29 @@
 
 <br />
 
-<img src="./assets/preview-ui-panel.png" width="100%" alt="Интерфейс Google AntiGravity на русском языке с режимом Dev-русский и 3-вкладочной панелью настроек AntiGravity RU" />
+<img src="./assets/preview-ui-panel.png" width="100%" alt="Интерфейс Google Antigravity на русском языке с режимом Dev-русский и 3-вкладочной панелью настроек Antigravity RU" />
 
-<sub><i>Реальный скриншот Google AntiGravity на русском языке с открытой 3-вкладочной панелью настроек AntiGravity RU и включённым режимом <b>Dev-русский</b>.</i></sub>
+<sub><i>Реальный скриншот Google Antigravity на русском языке с открытой 3-вкладочной панелью настроек Antigravity RU и включённым режимом <b>Dev-русский</b>.</i></sub>
 
 </div>
 
 ---
 
-## 🔥 Почему AntiGravity RU
+## 🔥 Почему Antigravity RU
 
 | 🧑‍💻 Пресет «Dev-русский» | 🛡 Секрет-щит (Secret Guard) | 🔒 Параноидальная безопасность |
 | :--- | :--- | :--- |
 | Переводит интерфейс и меню на живой русский, но **оставляет привычные термины** (`Commit`, `Push`, `Branch`, `Diff`, `Workspace`, `Terminal`, `MCP`, `Prompt`) на английском. | Локально сканирует промпт при вводе и вставке на ключи и пароли (`AIza*`, `ghp_*`, `sk-*`, `AKIA*`, `JWT`, `PEM`, `postgres://user:pass@`) и маскирует в **`[REDACTED]` в 1 клик до отправки в LLM**. | **0 сетевых запросов** внутри IDE, **0 открытых портов** и демонов, **0 `eval`**. Единственная зависимость — `@electron/asar`, проверка `SHA256SUMS.txt` до запуска, валидация `vm.Script` и чистый откат. |
 
 <div align="center">
-<img src="./assets/preview-secret-guard.png" width="100%" alt="Секрет-щит AntiGravity RU — обнаружение и маскировка API-ключей и паролей до отправки в модель" />
+<img src="./assets/preview-secret-guard.png" width="100%" alt="Секрет-щит Antigravity RU — обнаружение и маскировка API-ключей и паролей до отправки в модель" />
 </div>
 
 ---
 
 ## ⚡ Быстрый старт в 1 команду
 
-> **Требования:** **Node.js 18+** и установленный **Google AntiGravity**.  
+> **Требования:** **Node.js 18+** и установленный **Google Antigravity**.  
 > Установщик скачивает только иммутабельный **GitHub Release** (никогда не тянет сырую ветку `main`), проверяет контрольные суммы **`SHA256SUMS.txt`** до запуска любого скрипта и ставит `@electron/asar` с `--ignore-scripts`.
 
 **Windows (PowerShell):**
@@ -63,7 +63,7 @@ curl -fsSL https://github.com/Lasckuer/antigravity-ru/releases/latest/download/i
   - **Сворачивание длинных блоков кода** (от 48 строк) с липкой кнопкой без автообрезания;
   - **Ширина чата** (`Авто` / `Широкий` / `Во всю`), **масштаб шрифта чата** (`90%`–`120%`), тумблер **лигатур в коде** и скрытие промо-баннера Upgrade (квоты остаются видимыми).
 - **Пользовательский словарь (`src/custom-dict.json`)** — добавь свои переводы поверх стандартных словарей; файл сохраняется при обновлениях.
-- **Автообновление и безопасный откат** — умный запуск проверяет обновления по `SHA256SUMS.txt` (не чаще раза в 30 мин, отключается через `--no-update` / `AG_NO_AUTO_UPDATE=1`) и сам перенакатывает патч после обновлений AntiGravity; `npm run unpatch` полностью возвращает заводской `app.asar.bak` и оригинальные ярлыки.
+- **Автообновление и безопасный откат** — умный запуск проверяет обновления по `SHA256SUMS.txt` (не чаще раза в 30 мин, отключается через `--no-update` / `AG_NO_AUTO_UPDATE=1`) и сам перенакатывает патч после обновлений Antigravity; `npm run unpatch` полностью возвращает заводской `app.asar.bak` и оригинальные ярлыки.
 
 ---
 
@@ -100,7 +100,7 @@ npm test
 npm run patch:restart
 ```
 
-> Если AntiGravity установлен в нестандартную папку, укажи переменную окружения `AG_APP_DIR` (Windows/Linux) или `AG_APP_BUNDLE` (macOS).
+> Если Antigravity установлен в нестандартную папку, укажи переменную окружения `AG_APP_DIR` (Windows/Linux) или `AG_APP_BUNDLE` (macOS).
 
 ### Все команды
 
@@ -110,13 +110,13 @@ npm run patch:restart
 | `npm run lint` | Проверить словари и regex-правила на дубли, пересечения и пустые значения |
 | `npm run lint:fix` | Автоматически очистить найденные дубли |
 | `npm test` | Полный прогон линтера, сборки, гейтов безопасности и всех автотестов |
-| `npm run status` | Показать путь к AntiGravity, версию, статус бэкапа и актуальность патча |
+| `npm run status` | Показать путь к Antigravity, версию, статус бэкапа и актуальность патча |
 | `npm run doctor` | Провести офлайн-диагностику установки, прав записи, бэкапа и бандла |
 | `npm run patch` | Собрать и применить русификацию к `resources/app.asar` (код `2`, если IDE открыта) |
-| `npm run patch:restart` | Закрыть AntiGravity (включая трей), применить патч и сразу перезапустить IDE |
+| `npm run patch:restart` | Закрыть Antigravity (включая трей), применить патч и сразу перезапустить IDE |
 | `npm run patch:ensure` | Быстро проверить актуальность патча и обновить только при необходимости |
 | `npm run patch:build-only` | Только собрать `dist/app.asar.patched` без записи в IDE |
-| `npm run launch` | Проверить новый релиз (с `SHA256SUMS.txt`), обновить патч и запустить AntiGravity |
+| `npm run launch` | Проверить новый релиз (с `SHA256SUMS.txt`), обновить патч и запустить Antigravity |
 | `npm run update` | Скачать последний релиз с проверкой `SHA256SUMS.txt`, закрыть IDE, пропатчить и перезапустить |
 | `npm run update:check` | Только проверить, вышла ли новая версия на GitHub Releases |
 | `npm run unpatch` | Восстановить заводской `app.asar.bak` и оригинальные ярлыки |
@@ -129,7 +129,7 @@ antigravity-ru/
 ├── src/
 │   ├── settings.js       # 3-уровневое хранилище настроек, JSON экспорт/импорт и Dev-русский
 │   ├── core.js           # Ядро перевода, защита прототипа (Object.create(null)), кэш regex
-│   ├── dict-ui.js        # Словарь интерфейса AntiGravity (5 030 ключей)
+│   ├── dict-ui.js        # Словарь интерфейса Antigravity (5 030 ключей)
 │   ├── dict-plugins.js   # Словарь плагинов и навыков (3 924 ключа)
 │   ├── step-engine.js    # Русские склонения, расписания и грамматика шагов агента
 │   ├── regex-rules.js    # Динамические regex-правила перевода
@@ -154,9 +154,9 @@ antigravity-ru/
 </details>
 
 <details>
-<summary><b>🇬🇧 English Summary (Google AntiGravity 2.0 Russian Localization & UX Suite)</b></summary>
+<summary><b>🇬🇧 English Summary (Google Antigravity 2.0 Russian Localization & UX Suite)</b></summary>
 
-**AntiGravity RU** is a clean, lightweight, 100% local Russian localization (`l10n` / `i18n` russifier) and UX enhancement suite for **Google AntiGravity 2.0** on **Windows, macOS, and Linux**:
+**Antigravity RU** is a clean, lightweight, 100% local Russian localization (`l10n` / `i18n` russifier) and UX enhancement suite for **Google Antigravity 2.0** on **Windows, macOS, and Linux**:
 
 - **Complete Russian UI & Native Menus**: 8,950+ translated UI & plugin strings, Russian pluralization rules, `plugin://` subframe translation, and native Electron context menus/dialogs.
 - **Dev-Russian Mode**: Translates the UI into natural Russian while keeping core developer terminology (`Commit`, `Push`, `Branch`, `Diff`, `Workspace`, `Terminal`, `Debug`, `MCP`, `Prompt`) in English.

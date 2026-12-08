@@ -472,6 +472,7 @@ function buildSettingsPanel() {
         ? AGY_WALLPAPER_PRESETS
         : [
             { id: 'none', label: 'Нет', hint: 'Чистый фон' },
+            { id: 'optical-prism', label: 'Призма-матрица', hint: 'Матрица и аура' },
             { id: 'prism-waves', label: 'Жидкая призма', hint: 'Шёлковый неон' },
             { id: 'deep-nebula', label: 'Космос 4K', hint: 'Туманность' },
             { id: 'synth-grid', label: 'Кибер-горизонт', hint: 'Неоновая сетка' },
@@ -481,9 +482,7 @@ function buildSettingsPanel() {
         const card = document.createElement('button');
         card.type = 'button';
         card.id = `agy-ru-wp-${wp.id}`;
-        card.className = wp.id === 'none'
-            ? `agy-p-fx-card agy-p-theme-card-full agy-p-wp-preview-${wp.id}`
-            : `agy-p-fx-card agy-p-wp-preview-${wp.id}`;
+        card.className = `agy-p-fx-card agy-p-wp-preview-${wp.id}`;
         card.setAttribute('data-set-wallpaper', wp.id);
         card.setAttribute('aria-pressed', 'false');
 
@@ -1363,6 +1362,16 @@ function mountLangSwitcherUi() {
 }
 #antigravity-ru-panel .agy-p-wp-preview-none .agy-p-fx-orb {
     background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 46%, rgba(255, 255, 255, 0.25) 48%, rgba(255, 255, 255, 0.25) 52%, rgba(255, 255, 255, 0.06) 54%);
+}
+#antigravity-ru-panel .agy-p-wp-preview-optical-prism .agy-p-fx-orb {
+    background:
+        radial-gradient(circle at 28% 34%, rgba(255, 255, 255, 0.72) 0 1px, transparent 1.5px),
+        radial-gradient(circle at 52% 46%, rgba(var(--agy-accent-rgb), 0.9) 0 1px, transparent 1.5px),
+        radial-gradient(circle at 72% 38%, rgba(255, 255, 255, 0.65) 0 1px, transparent 1.5px),
+        radial-gradient(circle at 38% 64%, rgba(var(--agy-accent-rgb), 0.95) 0 1.2px, transparent 2px),
+        radial-gradient(circle at 64% 68%, rgba(255, 255, 255, 0.85) 0 1.2px, transparent 2px),
+        radial-gradient(ellipse at 50% 100%, rgba(var(--agy-accent-rgb), 0.85) 0%, rgba(34, 211, 238, 0.32) 48%, transparent 78%),
+        #07080d;
 }
 #antigravity-ru-panel .agy-p-wp-preview-prism-waves .agy-p-fx-orb {
     background:

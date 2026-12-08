@@ -136,6 +136,7 @@ const AGY_WALLPAPER_STORAGE_KEY = 'antigravity_ru_wallpaper_v1';
 
 const AGY_WALLPAPER_PRESETS = Object.freeze([
     Object.freeze({ id: 'none', label: 'Нет', hint: 'Чистый фон' }),
+    Object.freeze({ id: 'optical-prism', label: 'Призма-матрица', hint: 'Матрица и аура' }),
     Object.freeze({ id: 'prism-waves', label: 'Жидкая призма', hint: 'Шёлковый неон' }),
     Object.freeze({ id: 'deep-nebula', label: 'Космос 4K', hint: 'Туманность' }),
     Object.freeze({ id: 'synth-grid', label: 'Кибер-горизонт', hint: 'Неоновая сетка' }),
@@ -149,7 +150,23 @@ const agyWallpaperState = {
     blur: '0',
     customMeta: null, // { kind: 'image'|'video', name: string, dataUrl?: string, objectUrl?: string }
     customLoaded: false,
-    onVisibility: null
+    onVisibility: null,
+    rafId: 0,
+    running: false,
+    lastFrameTs: 0,
+    startTs: 0,
+    canvas: null,
+    ctx: null,
+    width: 0,
+    height: 0,
+    mouseX: -9999,
+    mouseY: -9999,
+    mouseActive: false,
+    ripples: [],
+    onResize: null,
+    onMouseMove: null,
+    onMouseLeave: null,
+    onMouseDown: null
 };
 
 const AGY_FX_MODES = Object.freeze([
@@ -658,7 +675,8 @@ main {
     if (hasWallpaper) {
         const op = (Number(cfg.wallpaperOpacity || '35') / 100).toFixed(2);
         const blurPx = Number(cfg.wallpaperBlur || '0');
-        const scaleBase = blurPx > 0 ? 1.06 : 1.02;
+        const isLiveMatrix = cfg.wallpaper === 'optical-prism';
+        const scaleBase = blurPx > 0 ? 1.06 : (isLiveMatrix ? 1.0 : 1.02);
         const isProcedural = cfg.wallpaper !== 'custom';
         parts.push(`
 #antigravity-ru-wallpaper-layer {
@@ -668,7 +686,7 @@ main {
     overflow: hidden;
     z-index: 2147482895;
     mix-blend-mode: screen;
-    opacity: ${op};
+    opacity: ${isLiveMatrix ? Math.min(Number(op) * 1.35, 0.92).toFixed(2) : op};
     transition: opacity 0.3s ease;
 }
 #antigravity-ru-wallpaper-layer .agy-wp-media {
@@ -679,7 +697,7 @@ main {
     object-fit: cover;
     display: block;
     pointer-events: none;
-    filter: ${blurPx > 0 ? `blur(${blurPx}px) ` : ''}brightness(${isProcedural ? '0.96' : '0.84'}) saturate(1.12);
+    filter: ${blurPx > 0 ? `blur(${blurPx}px) ` : ''}brightness(${isLiveMatrix ? '1.04' : (isProcedural ? '0.96' : '0.84')}) saturate(1.14);
     transform: scale(${scaleBase});
     will-change: transform;
 }
@@ -1278,7 +1296,183 @@ function setCustomWallpaperFile(file, onDone) {
     reader.readAsDataURL(file);
 }
 
+const AGY_OPTICAL_GLYPHS = ['·', '˙', ':', '∘', '+', '░'];
+
+function stopOpticalPrismLoop() {
+    if (agyWallpaperState.rafId && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(agyWallpaperState.rafId);
+    }
+    agyWallpaperState.rafId = 0;
+    agyWallpaperState.running = false;
+}
+
+function resizeOpticalPrismCanvas() {
+    if (!agyWallpaperState.canvas || typeof window === 'undefined') return;
+    const w = Math.max(window.innerWidth || 1440, 320);
+    const h = Math.max(window.innerHeight || 810, 240);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    agyWallpaperState.width = w;
+    agyWallpaperState.height = h;
+    agyWallpaperState.canvas.width = Math.round(w * dpr);
+    agyWallpaperState.canvas.height = Math.round(h * dpr);
+    if (agyWallpaperState.ctx && typeof agyWallpaperState.ctx.setTransform === 'function') {
+        agyWallpaperState.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+}
+
+function renderOpticalPrismFrame(nowMs) {
+    const ctx = agyWallpaperState.ctx;
+    if (!ctx) return;
+    const w = agyWallpaperState.width || 1440;
+    const h = agyWallpaperState.height || 810;
+    const pal = getAccentPalette(agyWallpaperState.accent);
+    const t = ((nowMs || 0) - agyWallpaperState.startTs) * 0.001;
+
+    ctx.clearRect(0, 0, w, h);
+
+    // 1. Volumetric Bottom-Center Optical Aurora Pool (rises organically behind the composer)
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    const swayA = Math.sin(t * 0.32) * w * 0.06;
+    const swayB = Math.cos(t * 0.27) * w * 0.07;
+    const lobes = [
+        { x: w * 0.40 + swayA, y: h * 0.92, rx: w * 0.38, ry: h * 0.42, c0: `rgba(${pal.rgb}, 0.56)`, c1: `rgba(${pal.rgb}, 0.18)` },
+        { x: w * 0.60 + swayB, y: h * 0.94, rx: w * 0.34, ry: h * 0.38, c0: pal.prismB, c1: `rgba(${pal.glowRgb}, 0.14)`, alpha: 0.40 },
+        { x: w * 0.50 - swayA * 0.6, y: h * 0.86, rx: w * 0.28, ry: h * 0.32, c0: pal.prismC, c1: 'rgba(0,0,0,0)', alpha: 0.32 },
+        // Subtle smoked ambient bloom in upper canvas
+        { x: w * 0.24 - swayB * 0.5, y: h * 0.16, rx: w * 0.34, ry: h * 0.30, c0: `rgba(${pal.rgb}, 0.16)`, c1: 'rgba(0,0,0,0)' }
+    ];
+
+    for (let i = 0; i < lobes.length; i++) {
+        const lb = lobes[i];
+        ctx.save();
+        ctx.translate(lb.x, lb.y);
+        ctx.scale(1, lb.ry / lb.rx);
+        if (lb.alpha !== undefined) ctx.globalAlpha = lb.alpha;
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, lb.rx);
+        g.addColorStop(0, lb.c0);
+        g.addColorStop(0.52, lb.c1);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, lb.rx, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    // 2. Interactive Shimmering Micro-Glyph Light Matrix
+    const stepX = 14;
+    const stepY = 17;
+    const ripples = agyWallpaperState.ripples;
+    for (let r = ripples.length - 1; r >= 0; r--) {
+        const rp = ripples[r];
+        rp.age = (nowMs - rp.born) * 0.001;
+        if (rp.age > 1.8) ripples.splice(r, 1);
+    }
+
+    ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    const invW = 1 / w;
+    const invH = 1 / h;
+    const hasMouse = agyWallpaperState.mouseActive;
+    const mx = agyWallpaperState.mouseX;
+    const my = agyWallpaperState.mouseY;
+
+    for (let y = 9; y < h; y += stepY) {
+        const ny = y * invH;
+        const verticalMask = 0.36 + Math.pow(ny, 1.35) * 0.64;
+        for (let x = 7; x < w; x += stepX) {
+            const nx = x * invW;
+            const dxCenter = (nx - 0.50) * 1.35;
+            const dyBottom = (ny - 0.90) * 1.12;
+            const bottomDome = Math.max(0, 1 - (dxCenter * dxCenter + dyBottom * dyBottom) * 1.05);
+
+            // Flowing liquid optical caustic interference wave
+            const w1 = Math.sin(nx * 5.6 + t * 0.55 + Math.cos(ny * 3.6 - t * 0.38));
+            const w2 = Math.cos(ny * 4.4 - nx * 2.8 + t * 0.42);
+            const caustic = Math.pow(Math.max(0, 0.5 + 0.5 * (w1 * w2)), 1.35);
+
+            // Subtle column shimmer
+            const colMod = 0.68 + 0.32 * Math.sin(x * 0.055 + t * 0.85 + ny * 2.4);
+            let lum = (caustic * 0.78 * verticalMask + bottomDome * 0.62) * colMod;
+
+            // Mouse optical proximity illumination
+            if (hasMouse) {
+                const mdx = x - mx;
+                const mdy = y - my;
+                const md2 = mdx * mdx + mdy * mdy;
+                if (md2 < 52900) { // 230px
+                    const mFalloff = 1 - Math.sqrt(md2) / 230;
+                    lum += mFalloff * mFalloff * 0.68;
+                }
+            }
+
+            // Expanding click wave ripples propagating through the glyph matrix
+            for (let r = 0; r < ripples.length; r++) {
+                const rp = ripples[r];
+                const waveR = rp.age * 280;
+                const rdx = x - rp.x;
+                const rdy = y - rp.y;
+                const dist = Math.hypot(rdx, rdy);
+                const band = Math.abs(dist - waveR);
+                if (band < 52) {
+                    const fade = Math.max(0, 1 - rp.age / 1.8);
+                    lum += (1 - band / 52) * fade * 0.82;
+                }
+            }
+
+            if (lum < 0.18) continue;
+
+            const clamped = Math.min(lum, 1.0);
+            const glyphIdx = Math.min(
+                AGY_OPTICAL_GLYPHS.length - 1,
+                Math.floor(((clamped - 0.18) / 0.82) * AGY_OPTICAL_GLYPHS.length)
+            );
+            const alpha = Math.min(0.88, (clamped - 0.14) * 0.92);
+            if (clamped > 0.68) {
+                ctx.fillStyle = `rgba(${pal.glowRgb}, ${alpha.toFixed(2)})`;
+            } else {
+                ctx.fillStyle = `rgba(${pal.rgb}, ${alpha.toFixed(2)})`;
+            }
+            ctx.fillText(AGY_OPTICAL_GLYPHS[glyphIdx], x, y);
+        }
+    }
+    ctx.restore();
+}
+
+function getPerfNow() {
+    return typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
+}
+
+function opticalPrismTick(ts) {
+    if (!agyWallpaperState.running) return;
+    // Cap cleanly at ~30fps for ultra-low CPU usage
+    if (!agyWallpaperState.lastFrameTs || ts - agyWallpaperState.lastFrameTs >= 32) {
+        agyWallpaperState.lastFrameTs = ts;
+        renderOpticalPrismFrame(ts);
+    }
+    if (typeof requestAnimationFrame === 'function') {
+        agyWallpaperState.rafId = requestAnimationFrame(opticalPrismTick);
+    }
+}
+
 function destroyWallpaperLayer() {
+    stopOpticalPrismLoop();
+    if (typeof window !== 'undefined') {
+        if (agyWallpaperState.onResize) window.removeEventListener('resize', agyWallpaperState.onResize);
+        if (agyWallpaperState.onMouseMove) window.removeEventListener('mousemove', agyWallpaperState.onMouseMove);
+        if (agyWallpaperState.onMouseLeave) window.removeEventListener('mouseleave', agyWallpaperState.onMouseLeave);
+        if (agyWallpaperState.onMouseDown) window.removeEventListener('mousedown', agyWallpaperState.onMouseDown);
+    }
+    agyWallpaperState.onResize = null;
+    agyWallpaperState.onMouseMove = null;
+    agyWallpaperState.onMouseLeave = null;
+    agyWallpaperState.onMouseDown = null;
+    agyWallpaperState.canvas = null;
+    agyWallpaperState.ctx = null;
+    agyWallpaperState.ripples = [];
     if (typeof document !== 'undefined') {
         if (agyWallpaperState.onVisibility) {
             document.removeEventListener('visibilitychange', agyWallpaperState.onVisibility);
@@ -1297,6 +1491,81 @@ function mountWallpaperLayer(cfg) {
 
     if (mode === 'none') {
         destroyWallpaperLayer();
+        return;
+    }
+
+    if (mode === 'optical-prism') {
+        const existing = document.getElementById('antigravity-ru-wallpaper-layer');
+        if (existing && agyWallpaperState.mode === 'optical-prism' && agyWallpaperState.canvas) {
+            agyWallpaperState.accent = accent;
+            if (prefersReducedMotion()) renderOpticalPrismFrame(getPerfNow());
+            return;
+        }
+        destroyWallpaperLayer();
+        const layer = document.createElement('div');
+        layer.id = 'antigravity-ru-wallpaper-layer';
+        layer.setAttribute('aria-hidden', 'true');
+        layer.setAttribute('data-wp-mode', 'optical-prism');
+        layer.setAttribute('data-wp-animated', '0');
+
+        const canvas = document.createElement('canvas');
+        canvas.id = 'antigravity-ru-wallpaper-canvas';
+        canvas.className = 'agy-wp-media';
+        layer.appendChild(canvas);
+        document.body.appendChild(layer);
+
+        agyWallpaperState.mode = 'optical-prism';
+        agyWallpaperState.accent = accent;
+        agyWallpaperState.canvas = canvas;
+        agyWallpaperState.ctx = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
+        agyWallpaperState.startTs = getPerfNow();
+        agyWallpaperState.lastFrameTs = 0;
+        resizeOpticalPrismCanvas();
+
+        agyWallpaperState.onResize = () => {
+            resizeOpticalPrismCanvas();
+            if (prefersReducedMotion()) renderOpticalPrismFrame(getPerfNow());
+        };
+        agyWallpaperState.onMouseMove = (ev) => {
+            if (!ev) return;
+            agyWallpaperState.mouseX = ev.clientX;
+            agyWallpaperState.mouseY = ev.clientY;
+            agyWallpaperState.mouseActive = true;
+        };
+        agyWallpaperState.onMouseLeave = () => {
+            agyWallpaperState.mouseActive = false;
+        };
+        agyWallpaperState.onMouseDown = (ev) => {
+            if (!ev) return;
+            if (agyWallpaperState.ripples.length >= 6) agyWallpaperState.ripples.shift();
+            agyWallpaperState.ripples.push({ x: ev.clientX, y: ev.clientY, born: getPerfNow(), age: 0 });
+        };
+        agyWallpaperState.onVisibility = () => {
+            if (document.hidden) {
+                stopOpticalPrismLoop();
+            } else if (!prefersReducedMotion() && agyWallpaperState.mode === 'optical-prism') {
+                agyWallpaperState.running = true;
+                agyWallpaperState.lastFrameTs = 0;
+                if (typeof requestAnimationFrame === 'function') {
+                    agyWallpaperState.rafId = requestAnimationFrame(opticalPrismTick);
+                }
+            }
+        };
+
+        if (typeof window !== 'undefined') {
+            window.addEventListener('resize', agyWallpaperState.onResize, { passive: true });
+            window.addEventListener('mousemove', agyWallpaperState.onMouseMove, { passive: true });
+            window.addEventListener('mouseleave', agyWallpaperState.onMouseLeave, { passive: true });
+            window.addEventListener('mousedown', agyWallpaperState.onMouseDown, { passive: true });
+        }
+        document.addEventListener('visibilitychange', agyWallpaperState.onVisibility);
+
+        if (prefersReducedMotion() || document.hidden || typeof requestAnimationFrame !== 'function') {
+            renderOpticalPrismFrame(agyWallpaperState.startTs + 4200);
+            return;
+        }
+        agyWallpaperState.running = true;
+        agyWallpaperState.rafId = requestAnimationFrame(opticalPrismTick);
         return;
     }
 

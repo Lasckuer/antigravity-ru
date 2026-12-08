@@ -757,10 +757,11 @@ test('Visual Pack & Ambient FX: themes, accents, 6 FX scenes, Prism Composer Aur
     assert.ok(s.__elementsById.get('agy-ru-pane-wallpaper'), 'wallpaper pane should exist');
     assert.ok(s.__elementsById.get('agy-ru-tab-visual'), 'visual FX tab should exist');
     assert.ok(s.__elementsById.get('agy-ru-pane-visual'), 'visual FX pane should exist');
+    const opticalWpCard = s.__elementsById.get('agy-ru-wp-optical-prism');
     const prismWpCard = s.__elementsById.get('agy-ru-wp-prism-waves');
     const nebulaWpCard = s.__elementsById.get('agy-ru-wp-deep-nebula');
     const synthWpCard = s.__elementsById.get('agy-ru-wp-synth-grid');
-    assert.ok(prismWpCard && nebulaWpCard && synthWpCard, 'all scenic wallpaper cards should be mounted');
+    assert.ok(opticalWpCard && prismWpCard && nebulaWpCard && synthWpCard, 'all scenic wallpaper cards should be mounted');
     const nebulaCard = s.__elementsById.get('agy-ru-theme-midnight-nebula');
     const violetSwatch = s.__elementsById.get('agy-ru-accent-violet');
     const firefliesCard = s.__elementsById.get('agy-ru-fx-fireflies');
@@ -837,7 +838,11 @@ test('Visual Pack & Ambient FX: themes, accents, 6 FX scenes, Prism Composer Aur
     assert.strictEqual(s.__elementsById.get('antigravity-ru-aurora-layer').childNodes.length, 3);
     assert.ok(s.__elementsById.get('antigravity-ru-visual-style').textContent.includes('agy-ru-aurora-drift-a'));
 
-    // Switch across scenic wallpapers (Prism Waves, Deep Nebula, Synth Grid) + opacity/blur
+    // Switch across scenic wallpapers (Optical Prism, Prism Waves, Deep Nebula, Synth Grid) + opacity/blur
+    opticalWpCard.click();
+    assert.strictEqual(fx.getState().wallpaper, 'optical-prism');
+    assert.ok(s.__elementsById.get('antigravity-ru-wallpaper-layer'), 'optical-prism wallpaper layer should mount');
+    assert.ok(s.__elementsById.get('antigravity-ru-wallpaper-canvas'), 'optical-prism canvas should mount');
     prismWpCard.click();
     assert.strictEqual(fx.getState().wallpaper, 'prism-waves');
     assert.ok(s.__elementsById.get('antigravity-ru-wallpaper-layer'), 'wallpaper layer should mount');

@@ -17,7 +17,7 @@ const AGY_DEFAULT_SETTINGS = Object.freeze({
     turnNav: true,
     theme: 'default', // 'default' | 'obsidian-glass' | 'midnight-nebula' | 'emerald-terminal' | 'warm-night'
     accent: 'blue', // 'blue' | 'violet' | 'emerald' | 'amber' | 'rose' | 'cyan'
-    wallpaper: 'none', // 'none' | 'prism-waves' | 'deep-nebula' | 'synth-grid' | 'custom'
+    wallpaper: 'none', // 'none' | 'optical-prism' | 'prism-waves' | 'deep-nebula' | 'synth-grid' | 'custom'
     wallpaperOpacity: '35', // '20' | '35' | '50' | '65'
     wallpaperBlur: '0', // '0' | '4' | '10' | '18'
     ambientFx: 'none', // 'none' | 'fireflies' | 'stardust' | 'constellation' | 'sakura' | 'aurora'
@@ -31,7 +31,7 @@ const AGY_DEFAULT_SETTINGS = Object.freeze({
 const VALID_FONT_SCALES = new Set(['90', '100', '110', '120']);
 const VALID_THEMES = new Set(['default', 'obsidian-glass', 'midnight-nebula', 'emerald-terminal', 'warm-night']);
 const VALID_ACCENTS = new Set(['blue', 'violet', 'emerald', 'amber', 'rose', 'cyan']);
-const VALID_WALLPAPERS = new Set(['none', 'prism-waves', 'deep-nebula', 'synth-grid', 'custom']);
+const VALID_WALLPAPERS = new Set(['none', 'optical-prism', 'prism-waves', 'deep-nebula', 'synth-grid', 'custom']);
 const VALID_WALLPAPER_OPACITIES = new Set(['20', '35', '50', '65']);
 const VALID_WALLPAPER_BLURS = new Set(['0', '4', '10', '18']);
 const VALID_AMBIENT_FX = new Set(['none', 'fireflies', 'stardust', 'constellation', 'sakura', 'aurora']);
